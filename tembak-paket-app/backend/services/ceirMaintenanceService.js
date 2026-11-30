@@ -64,6 +64,8 @@ function readModalPrice(detail, svc) {
         detail?.price,
         detail?.unit_price,
         detail?.modalPrice,
+        svc?.rule?.unit_price,
+        svc?.rule?.unitPrice,
         svc?.unit_price,
         svc?.unitPrice,
         svc?.price,
@@ -240,6 +242,23 @@ async function getCeirSystemStatus(isAdmin = false) {
 }
 
 /**
+ * Budget state for the public CEIR service list.
+ * Saldo CeirGO admin menentukan produk mana yang boleh tampil:
+ * hanya layanan dengan harga modal asli (rule.unit_price) <= saldo.
+ * Mode manual_off = admin buka semua, manual_on = semua ditutup.
+ */
+async function getPublicServiceBudget() {
+    const status = await getCeirSystemStatus(true);
+    return {
+        isMaintenance: status.isMaintenance,
+        mode: status.mode,
+        balance: status.ceirgoBalance,
+        allowAll: status.mode === 'manual_off',
+        publicReason: status.publicReason
+    };
+}
+
+/**
  * Set CEIR maintenance mode in settings table
  */
 async function setCeirMaintenanceMode(newMode) {
@@ -255,6 +274,7 @@ async function setCeirMaintenanceMode(newMode) {
 
 module.exports = {
     setDatabase,
+    getPublicServiceBudget,
     getCeirgoBalance,
     getMinRequiredBalance,
     getCeirMaintenanceMode,

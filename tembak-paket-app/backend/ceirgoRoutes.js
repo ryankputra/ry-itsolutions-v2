@@ -25,6 +25,8 @@ function readModalPrice(detail, svc) {
         detail?.price,
         detail?.unit_price,
         detail?.modalPrice,
+        svc?.rule?.unit_price,
+        svc?.rule?.unitPrice,
         svc?.unit_price,
         svc?.unitPrice,
         svc?.price,
@@ -64,23 +66,33 @@ function initCeirgoRoutes() {
                 } catch (e) {}
             }
 
-            const [ceirgoRes, maintStatus] = await Promise.all([
+            const [ceirgoRes, budget] = await Promise.all([
                 ceirgoClient.getServices({ limit: 50 }),
-                ceirMaintenanceService.getCeirSystemStatus(false).catch(() => ({
-                    isMaintenance: false,
-                    mode: 'auto',
-                    reason: 'Layanan beroperasi normal.',
-                    publicReason: 'Layanan beroperasi normal.'
-                }))
+                ceirMaintenanceService.getPublicServiceBudget().catch(() => null)
             ]);
             const rawServices = !ceirgoRes.status ? DEFAULT_FALLBACK_SERVICES : normalizeServices(ceirgoRes);
             const finalRaw = Array.isArray(rawServices) && rawServices.length > 0 ? rawServices : DEFAULT_FALLBACK_SERVICES;
 
-            const services = finalRaw.map(svc => ({
+            const mapped = finalRaw.map(svc => ({
                 ...svc,
                 name: customNames[svc.code] || svc.customName || svc.name,
                 customName: customNames[svc.code] || svc.customName || svc.name
             }));
+
+            // Filter by admin CeirGO budget: hanya layanan dengan harga modal asli <= saldo yang tampil
+            const services = budget && !budget.allowAll
+                ? mapped.filter(svc => {
+                    const modal = readModalPrice(null, svc);
+                    return !modal || modal <= budget.balance;
+                })
+                : mapped;
+
+            const maintenance = {
+                isMaintenance: Boolean(budget?.isMaintenance) || services.length === 0,
+                mode: budget?.mode || 'auto',
+                reason: budget?.publicReason || 'Layanan beroperasi normal.',
+                publicReason: budget?.publicReason || 'Layanan beroperasi normal.'
+            };
 
             res.json({
                 status: true,
@@ -88,8 +100,8 @@ function initCeirgoRoutes() {
                 services,
                 customNames,
                 fallback: !ceirgoRes.status,
-                maintenance: maintStatus,
-                isMaintenance: maintStatus.isMaintenance
+                maintenance,
+                isMaintenance: maintenance.isMaintenance
             });
         } catch (error) {
             console.warn("[API Warning] CeirGO live server offline/timed out. Using fallback diagnostic catalog:", error.message);
