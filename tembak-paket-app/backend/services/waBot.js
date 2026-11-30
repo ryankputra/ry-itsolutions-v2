@@ -491,10 +491,18 @@ async function handleRiveraGroupMessage(messageText, senderName, groupName, pars
 
     // 3. Terbitkan Story (Live Status / Update Slot / Done) ke IG dan WA Story
     console.log(`[RiveraListener] 🚀 Mempublikasikan Story (${parsed.type}) ke Instagram & WA Story...`);
+    let storyResult = null;
     try {
-        await publishRiveraStory(parsed);
+        storyResult = await publishRiveraStory(parsed);
     } catch (storyErr) {
         console.warn(`[RiveraListener] Gagal terbitkan Story (${parsed.type}), lanjut ke grup Addroamer & Admin:`, storyErr.message);
+    }
+
+    // Konten identik sudah terbit <3 menit lalu (info sama masuk dari grup DAN Story WA):
+    // jangan kirim notifikasi/Story kedua lagi.
+    if (storyResult && storyResult.skipped) {
+        console.log('[RiveraListener] ⏭️ Story duplikat diabaikan, notifikasi admin & grup tidak dikirim ulang.');
+        return;
     }
 
     try {

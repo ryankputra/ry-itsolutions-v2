@@ -247,7 +247,7 @@ function getPhotoDataUri(photoFile) {
     return null;
 }
 
-function getPhotoBackgroundMarkup(photoUri) {
+function getPhotoBackgroundMarkup(photoUri, { veil = true } = {}) {
     return {
         defs: `
             <linearGradient id="storyScrim" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -265,7 +265,7 @@ function getPhotoBackgroundMarkup(photoUri) {
             <image href="${photoUri}" x="0" y="0" width="1080" height="1920" preserveAspectRatio="xMidYMid slice"/>
             <rect width="100%" height="100%" fill="url(#storyScrim)"/>
             <!-- Veil putih menjaga kontras headline di atas foto gelap -->
-            <rect x="40" y="320" width="1000" height="330" fill="url(#storyHeadlineVeil)"/>`
+            ${veil ? `<rect x="40" y="320" width="1000" height="330" fill="url(#storyHeadlineVeil)"/>` : ''}`
     };
 }
 
@@ -315,7 +315,7 @@ async function getStoryBackgroundMarkup(theme, options = {}) {
     const photoUri = getPhotoDataUri(selectedItem.file);
     if (!photoUri) return fallback();
 
-    return { ...getPhotoBackgroundMarkup(photoUri), photoUsed: selectedItem.file, dayKey, mode };
+    return { ...getPhotoBackgroundMarkup(photoUri, { veil: options.veil !== false }), photoUsed: selectedItem.file, dayKey, mode };
 }
 
 /**
@@ -2178,13 +2178,97 @@ function syncRiveraDailyServices(incomingServices = [], isFullClose = false) {
 }
 
 /**
+ * Desain khusus FULL CLOSE (toko tutup): dark editorial, headline besar, kartu layanan gelap.
+ * Terpisah dari layout READY supaya tidak terlihat seperti template pastel yang sama.
+ */
+function renderCloseStorySvg({ bg, services, timestampWIB, dateWIB, note }) {
+    const items = (services || []).slice(0, 4);
+    const rowH = 132, rowGap = 20, startY = 900;
+    const rows = items.map((s, i) => {
+        const y = startY + i * (rowH + rowGap);
+        const name = escapeXml(getDisplayServiceName(s.name || '').replace(/smartfren/gi, 'SF')
+            .replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}]/gu, ''));
+        const desc = escapeXml(sanitizeStoryText(s.desc || 'Full Slot / Ditutup Sementara'));
+        return `<g transform="translate(90,${y})">
+            <rect width="900" height="${rowH}" rx="26" fill="#0B1220" opacity="0.74" stroke="#FB7185" stroke-opacity="0.28" stroke-width="1.5"/>
+            <rect x="0" y="20" width="6" height="${rowH - 40}" rx="3" fill="#F43F5E"/>
+            <text x="42" y="54" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="34" font-weight="800" fill="#FFFFFF">${name}</text>
+            <text x="42" y="88" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="20" font-weight="500" fill="#CBD5E1">${desc}</text>
+            <rect x="726" y="37" width="146" height="44" rx="22" fill="#F43F5E" opacity="0.18"/>
+            <circle cx="750" cy="59" r="5.5" fill="#FB7185"/>
+            <text x="768" y="65" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="18" font-weight="800" fill="#FDA4AF" letter-spacing="1">CLOSED</text>
+        </g>`;
+    }).join('');
+
+    const noteY = startY + items.length * (rowH + rowGap) + 30;
+    const noteText = escapeXml(sanitizeStoryText(note || '3B Slow Tetap Tersedia • Sampai Jumpa di Kloter Berikutnya'));
+
+    return `
+    <svg width="1080" height="1920" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            ${bg.defs}
+            <linearGradient id="closeVeil" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#0B1220" stop-opacity="0.9"/>
+                <stop offset="0.45" stop-color="#0B1220" stop-opacity="0.72"/>
+                <stop offset="1" stop-color="#0B1220" stop-opacity="0.95"/>
+            </linearGradient>
+        </defs>
+        ${bg.body}
+        <rect width="1080" height="1920" fill="url(#closeVeil)"/>
+
+        <!-- Brand bar -->
+        <g transform="translate(90,190)">
+            <rect width="58" height="58" rx="16" fill="#F43F5E"/>
+            <text x="29" y="40" text-anchor="middle" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="30" font-weight="900" fill="#FFFFFF">R</text>
+            <text x="76" y="39" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="27" font-weight="800" letter-spacing="3" fill="#FFFFFF">RY-ITSOLUTIONS</text>
+        </g>
+        <text x="990" y="228" text-anchor="end" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="19" font-weight="600" fill="#94A3B8">${escapeXml(dateWIB)}</text>
+
+        <!-- Status pill -->
+        <g transform="translate(90,300)">
+            <rect width="360" height="52" rx="26" fill="#F43F5E" opacity="0.2"/>
+            <circle cx="28" cy="26" r="6" fill="#FB7185"/>
+            <text x="48" y="33" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="19" font-weight="800" letter-spacing="1.5" fill="#FDA4AF">ORDERAN KLOTER CLOSED</text>
+        </g>
+
+        <!-- Headline -->
+        <text x="90" y="600" font-family="'Plus Jakarta Sans', 'Inter', Arial, sans-serif" font-size="190" font-weight="900" letter-spacing="-6" fill="#FFFFFF">CLOSED</text>
+        <rect x="96" y="640" width="180" height="10" rx="5" fill="#F43F5E"/>
+        <text x="90" y="722" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="30" font-weight="800" letter-spacing="5" fill="#FDA4AF">ORDERAN KLOTER DITUTUP</text>
+        <text x="90" y="772" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="21" font-weight="500" fill="#94A3B8">Update Pukul ${timestampWIB} WIB • Pengerjaan sesuai antrean</text>
+
+        <!-- Divider -->
+        <line x1="90" y1="838" x2="990" y2="838" stroke="#FB7185" stroke-opacity="0.35" stroke-width="2"/>
+
+        ${rows}
+
+        <!-- Highlight band: jalur yang masih buka -->
+        <g transform="translate(90,${noteY})">
+            <rect width="900" height="96" rx="24" fill="#FFFFFF"/>
+            <rect x="0" y="0" width="8" height="96" rx="4" fill="#10B981"/>
+            <text x="40" y="42" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="23" font-weight="800" fill="#0F172A">${noteText}</text>
+            <text x="40" y="72" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="18" font-weight="600" fill="#475569">Pemesanan tetap dibuka via web 24 jam</text>
+        </g>
+
+        <!-- Footer -->
+        <g transform="translate(90,${noteY + 126})">
+            <rect width="900" height="150" rx="26" fill="#0B1220" opacity="0.74" stroke="#334155" stroke-width="1.5"/>
+            <text x="450" y="46" text-anchor="middle" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="22" font-weight="700" fill="#E2E8F0">Pemesanan &amp; Antrean Via Web / WhatsApp</text>
+            <text x="450" y="96" text-anchor="middle" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="34" font-weight="800" fill="#60A5FA">ry-itsolutionts.web.id</text>
+            <text x="450" y="128" text-anchor="middle" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="17" font-weight="500" fill="#94A3B8">Web buka 24 jam • WA tutup 22.00 WIB • Pengerjaan sesuai antrean</text>
+        </g>
+    </svg>
+    `;
+}
+
+/**
  * Generate Story 3 Graphic (1080x1920) untuk Update Slot & Status Rivera
  */
 async function generateRiveraUpdateGraphic(parsedData, options = {}) {
     const targetW = 1080;
     const targetH = 1920;
     const theme = getSoftDailyTheme();
-    const bg = await getStoryBackgroundMarkup(theme);
+    const bg = await getStoryBackgroundMarkup(theme, { veil: parsedData.type !== "FULL_CLOSE" });
     const dateWIB = new Date().toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric" });
     const timestampWIB = new Date().toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" });
 
@@ -2218,6 +2302,13 @@ async function generateRiveraUpdateGraphic(parsedData, options = {}) {
         if (services.length === 0) {
             services = [{ name: "3B SF FAST", status: "CLOSED", desc: "Kloter Ditutup Sementara" }];
         }
+    }
+
+    // Desain CLOSED punya layout sendiri (dark editorial), bukan layout READY pastel.
+    if (isFullClose) {
+        const out = renderCloseStorySvg({ bg, services, timestampWIB, dateWIB, note: parsedData.note });
+        if (options.returnSvg) return out;
+        return await sharp(Buffer.from(out)).jpeg({ quality: 95 }).toBuffer();
     }
 
     const numCards = services.length;
@@ -2337,18 +2428,6 @@ async function generateRiveraUpdateGraphic(parsedData, options = {}) {
         mainTitleColor = "#047857";
         mainSubTitle = "ANTREAN BERHASIL SELESAI DIPROSES";
         mainSubTitleColor = "#059669";
-    } else if (isFullClose) {
-        badgeBgTop = "#ffe4e6";
-        badgeStrokeTop = "#fca5a5";
-        badgeTextTop = "ORDERAN KLOTER CLOSED";
-        badgeTextColorTop = "#be123c";
-        dotColorTop = "#e11d48";
-        mainTitle = "CLOSED";
-        mainTitleFontSize = 68;
-        mainTitleLetterSpacing = 5;
-        mainTitleColor = "#e11d48";
-        mainSubTitle = "ORDERAN KLOTER DITUTUP";
-        mainSubTitleColor = "#be123c";
     } else if (isPartialClose) {
         badgeBgTop = "#fef3c7";
         badgeStrokeTop = "#fcd34d";
@@ -2453,7 +2532,33 @@ async function generateRiveraUpdateGraphic(parsedData, options = {}) {
 /**
  * Publikasikan Story 3 (Live Status / Update Slot Rivera) ke Instagram & WhatsApp
  */
+const recentStoryPublish = new Map();
+const STORY_DEDUPE_MS = 3 * 60 * 1000;
+
+// Kunci konten: Rivera sering mengirim info yang sama di grup DAN di Story WA-nya,
+// dua-duanya terparsing jadi status yang sama, lalu story terbit dua kali.
+// Untuk CLOSED/DONE, kalimat grup dan Story WA sering beda redaksi, jadi cukup type+jam.
+function riveraStoryKey(parsedData) {
+    const type = String(parsedData?.type || '-').toUpperCase();
+    const cutoff = parsedData?.cutoffTime || '-';
+    if (type === 'FULL_CLOSE' || type === 'DONE_NOTIFICATION') return `${type}|${cutoff}`;
+    const services = (parsedData?.services || [])
+        .map(s => `${String(s.name || '').toUpperCase()}:${String(s.status || '').toUpperCase()}`)
+        .sort()
+        .join('|');
+    return `${type}|${cutoff}|${services}`;
+}
+
 async function publishRiveraStory(parsedData, options = {}) {
+    const dedupeKey = riveraStoryKey(parsedData);
+    const nowMs = Date.now();
+    for (const [k, ts] of recentStoryPublish) if (nowMs - ts > STORY_DEDUPE_MS) recentStoryPublish.delete(k);
+    const lastAt = recentStoryPublish.get(dedupeKey);
+    if (!options.force && lastAt && nowMs - lastAt < STORY_DEDUPE_MS) {
+        console.warn(`[publishRiveraStory] ⏭️ Story dobel dicegah (konten sama ${Math.round((nowMs - lastAt) / 1000)}s lalu): ${dedupeKey}`);
+        return { instagram: null, whatsapp: null, skipped: true, reason: 'DUPLICATE_STORY' };
+    }
+
     const buffer = await generateRiveraUpdateGraphic(parsedData);
     const dateWIB = new Date().toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric" });
     const timestampWIB = new Date().toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" });
@@ -2562,6 +2667,9 @@ async function publishRiveraStory(parsedData, options = {}) {
         }
     }
 
+    const succeeded = Boolean(results.instagram?.success || results.whatsapp?.status === true);
+    if (succeeded) recentStoryPublish.set(dedupeKey, Date.now());
+
     return { ...results, buffer, videoBuffer: videoData?.videoBuffer || null };
 }
 
@@ -2614,7 +2722,8 @@ module.exports = {
     generateNewServiceSvg,
     publishNewServiceStory,
     getCanonicalServiceName,
-    syncRiveraDailyServices
+    syncRiveraDailyServices,
+    riveraStoryKey
 };
 
 
