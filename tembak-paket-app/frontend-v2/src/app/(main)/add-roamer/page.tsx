@@ -63,6 +63,9 @@ function UnblockImeiContent() {
   const [packages, setPackages] = useState<any[]>([]);
   const [speedPricing, setSpeedPricing] = useState<any>({});
   const [loading, setLoading] = useState(true);
+  // Menu kecepatan hanya boleh dirender dari data server. Tanpa ini, nilai
+  // default hardcode (Fast/Semi/Slow + "Termasuk Paket") ikut tampil.
+  const pricingReady = Object.keys(speedPricing || {}).length > 0;
 
   // Progressive 3-Step Wizard State: 1 = Pilih Paket & Harga, 2 = Data HP & IMEI, 3 = Pembayaran & Checkout
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
@@ -270,6 +273,24 @@ function UnblockImeiContent() {
 
   // Validation functions per Step
   const validateStep1 = () => {
+    if (!pricingReady) {
+      Swal.fire({
+        title: "Opsi Kecepatan Belum Termuat",
+        text: "Harga dan status kecepatan proses belum berhasil dimuat dari server. Muat ulang halaman lalu coba lagi.",
+        icon: "warning",
+        confirmButtonColor: "#0071e3",
+      });
+      return false;
+    }
+    if (speedOptions.length === 0) {
+      Swal.fire({
+        title: "Kecepatan Proses Tidak Tersedia",
+        text: "Semua opsi kecepatan proses sedang tidak tersedia. Silakan coba lagi nanti.",
+        icon: "warning",
+        confirmButtonColor: "#0071e3",
+      });
+      return false;
+    }
     if (!selectedPkgId) {
       Swal.fire({
         title: "Pilih Paket Masa Aktif",
@@ -1083,7 +1104,7 @@ function UnblockImeiContent() {
                 </div>
 
                 {/* Speed Process Options */}
-                {speedOptions.length > 0 && (
+                {pricingReady && speedOptions.length > 0 && (
                   <div className="space-y-2 pt-2">
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-bold text-ink">Kecepatan Pengerjaan Server</label>
@@ -1178,6 +1199,22 @@ function UnblockImeiContent() {
                         </p>
                       </div>
                     )}
+                  </div>
+                )}
+
+                {!pricingReady && (
+                  <div className="p-3.5 rounded-2xl border border-amber-300/70 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 text-xs space-y-1.5">
+                    <p className="font-bold">Opsi kecepatan proses belum bisa dimuat.</p>
+                    <p className="text-[11px] leading-relaxed opacity-90">
+                      Harga dan status kecepatan dibaca dari server. Muat ulang halaman supaya pesanan tidak memakai data lama.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => window.location.reload()}
+                      className="mt-1 px-3 py-1.5 rounded-lg bg-amber-500 text-white font-bold text-[11px] hover:bg-amber-600 transition-all btn-press cursor-pointer"
+                    >
+                      Muat Ulang Halaman
+                    </button>
                   </div>
                 )}
 
