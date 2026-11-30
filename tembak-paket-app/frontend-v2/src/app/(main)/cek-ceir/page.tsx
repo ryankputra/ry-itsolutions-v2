@@ -136,26 +136,22 @@ export default function CekCeirPage() {
             ? ceirSvcData.services
             : [];
 
-      const merged = DIAGNOSTIC_SERVICES_CORE.map(core => ({
-        ...core,
-        name: customNames[core.code] || core.name
-      }));
+      // Backend sudah menyaring layanan sesuai saldo CeirGO admin, jadi daftar dari API
+      // adalah sumber kebenaran. Daftar inti hanya dipakai kalau API tidak mengirim apa pun.
+      const fromApi = rawServices
+        .filter((svc: any) => svc?.code && !/barcode|create/i.test(`${svc.code} ${svc.name}`))
+        .map((svc: any) => ({
+          code: svc.code,
+          name: customNames[svc.code] || svc.customName || svc.name || ceirgoNameMapping[svc.code] || svc.code,
+          modalPrice: Number(svc.modalPrice ?? svc.unit_price ?? 0)
+        }));
 
-      rawServices.forEach((svc: any) => {
-        if (!svc?.code || /barcode|create/i.test(`${svc.code} ${svc.name}`)) return;
-        const exists = merged.find(m => m.code === svc.code);
-        const resolvedName = customNames[svc.code] || svc.customName || svc.name || ceirgoNameMapping[svc.code];
-        if (exists) {
-          if (resolvedName) exists.name = resolvedName;
-          exists.modalPrice = Number(svc.modalPrice ?? svc.unit_price ?? exists.modalPrice);
-        } else {
-          merged.push({
-            code: svc.code,
-            name: resolvedName || svc.code,
-            modalPrice: Number(svc.modalPrice ?? svc.unit_price ?? 2000)
-          });
-        }
-      });
+      const merged: { code: string; name: string; modalPrice: number }[] = fromApi.length > 0
+        ? fromApi
+        : DIAGNOSTIC_SERVICES_CORE.map(core => ({
+            ...core,
+            name: customNames[core.code] || core.name
+          }));
 
       // Filter by Admin Toggle Settings
       const hasSetting = displayData?.status && displayData.data && Array.isArray(displayData.data.cekCeir);

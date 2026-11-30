@@ -131,26 +131,22 @@ export default function BarcodePage() {
             ? ceirSvcData.services
             : [];
 
-      const merged = BARCODE_SERVICES_CORE.map(core => ({
-        ...core,
-        name: customNames[core.code] || core.name
-      }));
+      // Backend sudah menyaring sesuai saldo CeirGO admin; daftar inti hanya cadangan
+      // kalau API tidak mengirim data sama sekali.
+      const fromApi = rawServices
+        .filter((svc: any) => svc?.code && /barcode|create/i.test(`${svc.code} ${svc.name}`))
+        .map((svc: any) => ({
+          code: svc.code,
+          name: customNames[svc.code] || svc.customName || svc.name || ceirgoNameMapping[svc.code] || svc.code,
+          modalPrice: Number(svc.modalPrice ?? svc.unit_price ?? 0)
+        }));
 
-      rawServices.forEach((svc: any) => {
-        if (!svc?.code || !/barcode|create/i.test(`${svc.code} ${svc.name}`)) return;
-        const exists = merged.find(m => m.code === svc.code);
-        const resolvedName = customNames[svc.code] || svc.customName || svc.name || ceirgoNameMapping[svc.code];
-        if (exists) {
-          if (resolvedName) exists.name = resolvedName;
-          exists.modalPrice = Number(svc.modalPrice ?? svc.unit_price ?? exists.modalPrice);
-        } else {
-          merged.push({
-            code: svc.code,
-            name: resolvedName || svc.code,
-            modalPrice: Number(svc.modalPrice ?? svc.unit_price ?? 5000)
-          });
-        }
-      });
+      const merged: { code: string; name: string; modalPrice: number }[] = fromApi.length > 0
+        ? fromApi
+        : BARCODE_SERVICES_CORE.map(core => ({
+            ...core,
+            name: customNames[core.code] || core.name
+          }));
 
       // Filter by Admin Toggle Settings for barcode
       const hasSetting = displayData?.status && displayData.data && Array.isArray(displayData.data.barcode);
