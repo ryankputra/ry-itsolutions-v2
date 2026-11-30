@@ -781,6 +781,31 @@ function UnblockImeiContent() {
       {/* Main Container Card */}
       <Card glass className="p-4 sm:p-6 space-y-6">
 
+        {loading ? (
+          <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Memuat layanan Add Roamer">
+            <div className="h-14 rounded-2xl bg-parchment border border-hairline" />
+            <div className="h-20 rounded-2xl bg-parchment border border-hairline" />
+            <div className="space-y-2">
+              <div className="h-3 w-40 rounded-full bg-parchment" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="h-32 rounded-2xl bg-parchment border border-hairline" />
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <div className="h-3 w-32 rounded-full bg-parchment" />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="h-16 rounded-2xl bg-parchment border border-hairline" />
+                ))}
+              </div>
+            </div>
+            <p className="text-xs text-ink-muted text-center pt-1">Memuat layanan Add Roamer...</p>
+          </div>
+        ) : (
+        <>
+
         {/* 1. PROGRESSIVE 3-STEP WIZARD PROGRESS BAR */}
         <div className="p-3 sm:p-4 rounded-2xl bg-canvas border border-hairline shadow-2xs select-none">
           <div className="flex items-center justify-between relative">
@@ -1746,6 +1771,8 @@ function UnblockImeiContent() {
               {serviceStatus.note || "Layanan Add Roamer sedang tidak menerima pesanan baru. Silakan pantau terus notifikasi dari kami ya!"}
             </p>
           </div>
+        )}
+        </>
         )}
       </Card>
 
