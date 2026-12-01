@@ -78,7 +78,7 @@ function textSvg(t) {
     <line x1="90" y1="240" x2="990" y2="240" stroke="#D8A469" stroke-width="3"/>
     <line x1="90" y1="247" x2="990" y2="247" stroke="#D8A469" stroke-width="1"/>
     <text x="990" y="700" text-anchor="end" font-size="320" font-weight="700" fill="none" stroke="#D8A469" stroke-width="2" opacity="0.28">02</text>
-    <text x="90" y="370" font-size="20" font-style="italic" letter-spacing="3" fill="${t.eyebrowColor}">EST. 2026 â€¢ DAILY NOTES</text>
+    <text x="90" y="370" font-size="20" font-style="italic" letter-spacing="3" fill="${t.eyebrowColor}">EST. 2026 • DAILY NOTES</text>
     <circle cx="118" cy="296" r="28" fill="${t.markFill}"/>
     <text x="118" y="306" text-anchor="middle" font-size="30" font-weight="700" fill="${t.markText}">R</text>
     <text x="158" y="306" font-size="30" font-weight="700" font-style="italic" fill="${t.brandColor}">RY-ITSOLUTIONS</text>
@@ -244,7 +244,7 @@ function textSvg(t) {
     <rect x="90" y="1390" width="900" height="120" rx="0" fill="${t.ctaFill}"/>
     <rect x="100" y="1400" width="880" height="100" rx="0" fill="none" stroke="#F0A860" stroke-width="2" stroke-dasharray="10 6"/>
     <text x="540" y="1467" text-anchor="middle" font-size="37" font-weight="700" letter-spacing="2" fill="${t.ctaText}">${esc(c.cta)}</text>
-    <text x="540" y="1810" text-anchor="middle" font-size="26" font-weight="700" letter-spacing="5" fill="#F0A860">MINGGU â€¢ 07</text>
+    <text x="540" y="1810" text-anchor="middle" font-size="26" font-weight="700" letter-spacing="5" fill="#F0A860">MINGGU • 07</text>
     <text x="90" y="1560" font-size="22" font-weight="700" letter-spacing="3" fill="${t.footerColor}">ry-itsolutionts.web.id</text>
   </svg>`;
 }
@@ -254,9 +254,9 @@ const skins = [
   {
     key: 'senin', name: 'Minimal Monokrom', day: 'Senin', themeName: 'Royal Cobalt', font: 'Segoe UI',
     content: {
-      badge: 'ONLINE & READY', eyebrow: 'STORY OPEN â€¢ SENIN', head1: 'WE ARE', head2: 'OPEN!',
+      badge: 'ONLINE & READY', eyebrow: 'STORY OPEN • SENIN', head1: 'WE ARE', head2: 'OPEN!',
       cardTitle: 'LAYANAN PRIORITAS HARI INI',
-      line1: 'Add Roamer â€¢ Cek Status CEIR â€¢ Klaim Garansi',
+      line1: 'Add Roamer • Cek Status CEIR • Klaim Garansi',
       line2: 'Mendukung: Telkomsel, Indosat, XL, Tri, SF',
       cta: 'Fast Response via WhatsApp & Web',
     },
@@ -272,7 +272,7 @@ const skins = [
   {
     key: 'selasa', name: 'Editorial Hangat', day: 'Selasa', themeName: 'Sapphire Fintech', font: 'Georgia',
     content: {
-      badge: 'EDUKASI & TRANSPARANSI', eyebrow: 'DISCLAIMER â€¢ SELASA', head1: 'TIDAK ADA', head2: 'PERMANEN',
+      badge: 'EDUKASI & TRANSPARANSI', eyebrow: 'DISCLAIMER • SELASA', head1: 'TIDAK ADA', head2: 'PERMANEN',
       cardTitle: 'LAYANAN ADD ROAMER',
       line1: 'Waspada unblock permanen, Add Roamer berjangka.',
       line2: 'Hanya opsi resmi 1 bulan & 3 bulan, all operator.',
@@ -290,7 +290,7 @@ const skins = [
   {
     key: 'rabu', name: 'Bold Brand', day: 'Rabu', themeName: 'Ice Ocean', font: 'Segoe UI Black',
     content: {
-      badge: 'NEW SERVICE RELEASE', eyebrow: 'MENU BARU HADIR! â€¢ RABU', head1: '3B SF', head2: 'FAST',
+      badge: 'NEW SERVICE RELEASE', eyebrow: 'MENU BARU HADIR! • RABU', head1: '3B SF', head2: 'FAST',
       cardTitle: 'DETAIL LAYANAN TERBARU',
       line1: 'Mode pengerjaan: server FAST, langsung diantrekan.',
       line2: 'All operator & transparan, nota digital otomatis.',
@@ -308,7 +308,7 @@ const skins = [
   {
     key: 'kamis', name: 'Clean White', day: 'Kamis', themeName: 'Navy Minimalist', font: 'Segoe UI Semibold',
     content: {
-      badge: 'FEED â€¢ TESTIMONI', eyebrow: 'CUSTOMER FEEDBACK â€¢ KAMIS', head1: 'TESTIMONI', head2: 'PELANGGAN',
+      badge: 'FEED • TESTIMONI', eyebrow: 'CUSTOMER FEEDBACK • KAMIS', head1: 'TESTIMONI', head2: 'PELANGGAN',
       cardTitle: 'Semua Bergaransi Tanpa Drama',
       line1: 'Nota & kartu garansi digital tersimpan otomatis.',
       line2: 'Fast response via WhatsApp & web resmi.',
@@ -328,8 +328,8 @@ const skins = [
     content: {
       badge: 'LIVE SERVER UPDATE', eyebrow: 'SLOT & JALUR ON HARI INI', head1: 'READY', head2: '3B SF FAST',
       cardTitle: 'PEMESANAN WEB 24 JAM',
-      line1: 'Web buka 24 jam â€¢ WA tutup 22.00 WIB.',
-      line2: 'Slot terbatas per kloter â€¢ antrean otomatis.',
+      line1: 'Web buka 24 jam • WA tutup 22.00 WIB.',
+      line2: 'Slot terbatas per kloter • antrean otomatis.',
       cta: 'Cek Slot Sekarang',
     },
     brightness: 0.6, saturation: 0.88, tint: { color: '#2B3A55', opacity: 0.25, blend: 'soft-light' },
@@ -344,10 +344,10 @@ const skins = [
   {
     key: 'sabtu', name: 'Lifestyle', day: 'Sabtu', themeName: 'Electric Ice', font: 'Segoe UI',
     content: {
-      badge: 'OFFICIAL SERVICE â€¢ SABTU', eyebrow: 'TEMA HARIAN â€¢ ELECTRIC ICE', head1: 'ELECTRIC', head2: 'ICE',
+      badge: 'OFFICIAL SERVICE • SABTU', eyebrow: 'TEMA HARIAN • ELECTRIC ICE', head1: 'ELECTRIC', head2: 'ICE',
       cardTitle: 'Konsultasi Resmi & Cek IMEI',
       line1: 'Solusi digital & jaringan terpercaya.',
-      line2: 'Add Roamer â€¢ CEIR â€¢ Garansi digital.',
+      line2: 'Add Roamer • CEIR • Garansi digital.',
       cta: 'Konsultasi via WhatsApp',
     },
     brightness: 1.02, saturation: 1.12,
@@ -362,10 +362,10 @@ const skins = [
   {
     key: 'minggu', name: 'Retro Film', day: 'Minggu', themeName: 'Clean Azure', font: 'Courier New',
     content: {
-      badge: 'OFFICIAL SERVICE â€¢ MINGGU', eyebrow: 'TEMA HARIAN â€¢ CLEAN AZURE', head1: 'CLEAN', head2: 'AZURE',
+      badge: 'OFFICIAL SERVICE • MINGGU', eyebrow: 'TEMA HARIAN • CLEAN AZURE', head1: 'CLEAN', head2: 'AZURE',
       cardTitle: 'Pemesanan & Antrean Via Web / WA',
       line1: 'Semua bergaransi tanpa drama.',
-      line2: 'Slot terbatas per kloter â€¢ pengerjaan otomatis.',
+      line2: 'Slot terbatas per kloter • pengerjaan otomatis.',
       cta: 'Buka Web Resmi',
     },
     brightness: 0.9, saturation: 0.6, tint: { color: '#C8A06A', opacity: 0.35, blend: 'soft-light' },
@@ -385,9 +385,9 @@ const skins = [
 const ORDER_CONTENT = {
   senin: {
     step: 1, baseline: '01-story-open.jpg',
-    badge: 'ONLINE & READY', eyebrow: 'STORY OPEN â€¢ SENIN', head1: 'WE ARE', head2: 'OPEN!',
+    badge: 'ONLINE & READY', eyebrow: 'STORY OPEN • SENIN', head1: 'WE ARE', head2: 'OPEN!',
     cardTitle: 'LAYANAN PRIORITAS HARI INI',
-    line1: 'Add Roamer â€¢ Cek Status CEIR â€¢ Klaim Garansi',
+    line1: 'Add Roamer • Cek Status CEIR • Klaim Garansi',
     line2: 'Telkomsel, Indosat, XL, Tri, SF',
     cta: 'Fast Response via WhatsApp & Web',
   },
@@ -395,13 +395,13 @@ const ORDER_CONTENT = {
     step: 2, baseline: '04-rivera-ready.jpg',
     badge: 'LIVE SERVER UPDATE', eyebrow: 'SLOT & JALUR ON HARI INI', head1: 'READY', head2: '3B SF',
     cardTitle: 'JALUR YANG SIAP HARI INI',
-    line1: 'READY: 3B SF FAST â€¢ 1B FAST â€¢ 3B SLOW',
-    line2: 'Web buka 24 jam â€¢ WA tutup 22.00 WIB',
+    line1: 'READY: 3B SF FAST • 1B FAST • 3B SLOW',
+    line2: 'Web buka 24 jam • WA tutup 22.00 WIB',
     cta: 'Cek Slot Sekarang',
   },
   rabu: {
     step: 3, baseline: '08-rivera-close-list-slow.jpg',
-    badge: 'CUT-OFF KLOTER HARI INI', eyebrow: 'CLOSE LIST â€¢ 3B SF SLOW', head1: 'CLOSE LIST', head2: '3B SLOW',
+    badge: 'CUT-OFF KLOTER HARI INI', eyebrow: 'CLOSE LIST • 3B SF SLOW', head1: 'CLOSE LIST', head2: '3B SLOW',
     cardTitle: 'ORDER SEBELUM 15.00 WIB',
     line1: 'Sebelum 15.00: selesai malam ini',
     line2: 'Sesudah 15.00: diproses kloter besok',
@@ -409,7 +409,7 @@ const ORDER_CONTENT = {
   },
   kamis: {
     step: 4, baseline: '05-rivera-partial-close.jpg',
-    badge: 'UPDATE STATUS LAYANAN', eyebrow: 'SEBAGIAN TUTUP â€¢ KAMIS', head1: 'FAST CLOSED', head2: 'SLOW READY',
+    badge: 'UPDATE STATUS LAYANAN', eyebrow: 'SEBAGIAN TUTUP • KAMIS', head1: 'FAST CLOSED', head2: 'SLOW READY',
     cardTitle: 'JALUR LAIN TETAP READY',
     line1: '3B SF FAST ditutup sementara',
     line2: '3B SF SLOW tetap tersedia malam ini',
@@ -417,17 +417,17 @@ const ORDER_CONTENT = {
   },
   jumat: {
     step: 5, baseline: '06-rivera-full-close.jpg',
-    badge: 'ORDERAN KLOTER CLOSED', eyebrow: 'CLOSE TOKO â€¢ JUMAT', head1: 'CLOSED', head2: 'HARI INI',
+    badge: 'ORDERAN KLOTER CLOSED', eyebrow: 'CLOSE TOKO • JUMAT', head1: 'CLOSED', head2: 'HARI INI',
     cardTitle: 'ORDERAN KLOTER DITUTUP',
-    line1: 'Web buka 24 jam â€¢ WA tutup 22.00 WIB',
+    line1: 'Web buka 24 jam • WA tutup 22.00 WIB',
     line2: 'Sampai jumpa di kloter berikutnya',
     cta: 'Cek Kloter Berikutnya',
   },
   sabtu: {
     step: 1, baseline: '01-story-open.jpg',
-    badge: 'ONLINE & READY', eyebrow: 'STORY OPEN â€¢ SABTU', head1: 'WE ARE', head2: 'OPEN!',
+    badge: 'ONLINE & READY', eyebrow: 'STORY OPEN • SABTU', head1: 'WE ARE', head2: 'OPEN!',
     cardTitle: 'LAYANAN PRIORITAS HARI INI',
-    line1: 'Add Roamer â€¢ Cek Status CEIR â€¢ Klaim Garansi',
+    line1: 'Add Roamer • Cek Status CEIR • Klaim Garansi',
     line2: 'Telkomsel, Indosat, XL, Tri, SF',
     cta: 'Fast Response via WhatsApp & Web',
   },
@@ -435,8 +435,8 @@ const ORDER_CONTENT = {
     step: 2, baseline: '04-rivera-ready.jpg',
     badge: 'LIVE SERVER UPDATE', eyebrow: 'SLOT & JALUR ON HARI INI', head1: 'READY', head2: '3B SF',
     cardTitle: 'JALUR YANG SIAP HARI INI',
-    line1: 'READY: 3B SF FAST â€¢ 1B FAST â€¢ 3B SLOW',
-    line2: 'Web buka 24 jam â€¢ WA tutup 22.00 WIB',
+    line1: 'READY: 3B SF FAST • 1B FAST • 3B SLOW',
+    line2: 'Web buka 24 jam • WA tutup 22.00 WIB',
     cta: 'Cek Slot Sekarang',
   },
 };
