@@ -61,6 +61,7 @@ const TRENDING_TRACKS = [
 
 const { getRandomDJTrack, getUniqueDJTracks, getActiveDJTracks } = require('./tiktokDJService');
 const { renderV6, ORDER_CONTENT } = require('./storyVisualV6');
+const storyDark = require('./storyDarkV7');
 
 function getRandomTrack() {
     try {
@@ -1339,10 +1340,8 @@ async function publishToFeed(imageBuffer, caption = '', customTrack = null) {
 }
 
 async function generateSoftOpenSvg(theme, timestampWIB, dateWIB, bgOverride = null) {
-    const targetW = 1080;
-    const targetH = 1920;
     const dayKey = getWIBDayKey();
-    const orderContent = (ORDER_CONTENT && ORDER_CONTENT[dayKey]) ? ORDER_CONTENT[dayKey].content : null;
+    const orderContent = (ORDER_CONTENT && ORDER_CONTENT[dayKey]) ? ORDER_CONTENT[dayKey] : null;
     const content = orderContent || {
         badge: 'ONLINE & READY', eyebrow: 'STORY OPEN • ' + dayKey.toUpperCase(),
         head1: 'WE ARE', head2: 'OPEN!', cardTitle: 'LAYANAN PRIORITAS HARI INI',
@@ -1351,111 +1350,16 @@ async function generateSoftOpenSvg(theme, timestampWIB, dateWIB, bgOverride = nu
         cta: 'Fast Response via WhatsApp & Web'
     };
     const bg = bgOverride || await getStoryBackgroundMarkup(theme);
-    const photoDataUri = bg && bg.photoUsed ? getPhotoDataUri(bg.photoUsed) : null;
-    const svg = renderV6(dayKey, content, photoDataUri);
-    if (svg) return svg;
-    // Fallback to gradient background if render fails
-    const fallbackBg = bgOverride || await getStoryBackgroundMarkup(theme);
-    return `<svg width="${targetW}" height="${targetH}" xmlns="http://www.w3.org/2000/svg"><defs>${fallbackBg.defs}</defs>${fallbackBg.body}</svg>`;
+    return storyDark.renderOpenStory({ bg, logoUri: getAddRoamerLogoUri(), dateWIB, timestampWIB, content });
 }
 
 async function generateSoftDisclaimerSvg(theme, musicTrack, bgOverride = null) {
-    const targetW = 1080;
-    const targetH = 1920;
     const track = musicTrack || getRandomTrack();
-    const safeTitle = escapeXml(track.title);
-    const safeArtist = escapeXml(track.artist);
     const bg = bgOverride || await getStoryBackgroundMarkup(theme);
-
-    return `
-    <svg width="${targetW}" height="${targetH}" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-            ${bg.defs}
-            <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="120%">
-                <feDropShadow dx="0" dy="8" stdDeviation="16" flood-color="#0f172a" flood-opacity="0.04"/>
-            </filter>
-        </defs>
-
-        ${bg.body}
-
-        <!-- 1. Music Player Bar (In Safe Zone y=185) -->
-        <g transform="translate(150, 185)" filter="url(#cardShadow)">
-            <rect width="780" height="74" rx="37" fill="#ffffff" stroke="${theme.primaryColor}" stroke-width="1.8"/>
-            <circle cx="44" cy="37" r="22" fill="#eff6ff" stroke="${theme.primaryColor}" stroke-width="1.5"/>
-            <path d="M41 45V31l8-2v11" fill="none" stroke="${theme.primaryColor}" stroke-width="2" stroke-linecap="round"/>
-            <circle cx="39" cy="44" r="3" fill="${theme.primaryColor}"/>
-            <circle cx="47" cy="42" r="3" fill="${theme.primaryColor}"/>
-            <text x="82" y="34" font-family="Arial, -apple-system, sans-serif" font-size="21" font-weight="bold" fill="#0f172a">${safeTitle.slice(0, 32)}</text>
-            <text x="82" y="56" font-family="Arial, -apple-system, sans-serif" font-size="16" fill="#64748b">${safeArtist.slice(0, 36)}</text>
-            <g transform="translate(680, 22)">
-                <rect x="0" y="10" width="4" height="20" rx="2" fill="${theme.primaryColor}"/>
-                <rect x="8" y="4" width="4" height="26" rx="2" fill="${theme.secondaryColor}"/>
-                <rect x="16" y="14" width="4" height="16" rx="2" fill="${theme.primaryColor}"/>
-                <rect x="24" y="2" width="4" height="28" rx="2" fill="${theme.secondaryColor}"/>
-                <rect x="32" y="8" width="4" height="22" rx="2" fill="${theme.primaryColor}"/>
-                <rect x="40" y="16" width="4" height="14" rx="2" fill="${theme.secondaryColor}"/>
-            </g>
-        </g>
-
-        <!-- 2. Header Branding & ADD ROAMER Emblem -->
-        <g transform="translate(480, 285)" filter="url(#cardShadow)">
-            <rect width="120" height="120" rx="26" fill="#ffffff" stroke="${theme.primaryColor}" stroke-width="2.5"/>
-            <image href="${getAddRoamerLogoUri()}" x="6" y="6" width="108" height="108" preserveAspectRatio="xMidYMid meet"/>
-        </g>
-
-        <!-- 3. Badge + Main Title (redesigned) -->
-        <rect x="210" y="415" width="660" height="48" rx="24" fill="${theme.accentBadgeBg}" stroke="${theme.accentBadgeBorder}" stroke-width="1.6"/>
-        <circle cx="242" cy="439" r="7" fill="${theme.primaryColor}"/>
-        <text x="300" y="448" font-family="Arial, -apple-system, sans-serif" font-size="19" font-weight="bold" fill="${theme.accentBadgeText}" text-anchor="middle">EDUKASI &amp; TRANSPARANSI RESMI</text>
-        <text x="540" y="525" font-family="Arial, -apple-system, sans-serif" font-size="62" font-weight="900" fill="#0f172a" text-anchor="middle" letter-spacing="1">DISCLAIMER</text>
-        <text x="540" y="580" font-family="Arial, -apple-system, sans-serif" font-size="36" font-weight="900" fill="${theme.primaryColor}" text-anchor="middle" letter-spacing="1">LAYANAN ADD ROAMER</text>
-        <text x="540" y="622" font-family="Arial, -apple-system, sans-serif" font-size="22" font-weight="500" fill="#64748b" text-anchor="middle">Wajib Dibaca Demi Keamanan &amp; Kenyamanan Bersama</text>
-
-        <!-- 4. Card 1: Tidak Ada Permanen (redesigned) -->
-        <g transform="translate(70, 685)" filter="url(#cardShadow)">
-            <rect width="940" height="320" rx="26" fill="#fff1f2" stroke="#f43f5e" stroke-width="2"/>
-            <rect x="30" y="24" width="48" height="48" rx="12" fill="#ffe4e6"/>
-            <text x="54" y="56" font-family="Arial, sans-serif" font-size="26" text-anchor="middle" fill="#e11d48" font-weight="bold">i</text>
-            <text x="96" y="57" font-family="Arial, -apple-system, sans-serif" font-size="28" font-weight="bold" fill="#9f1239">TIDAK ADA ADD ROAMER PERMANEN</text>
-            <line x1="30" y1="92" x2="910" y2="92" stroke="#fecdd3" stroke-width="1.2"/>
-
-            <text x="35" y="136" font-family="Arial, -apple-system, sans-serif" font-size="21" fill="#4c0519">Waspada penipuan oknum yang menjanjikan unblock permanen via Add Roamer.</text>
-            <text x="35" y="178" font-family="Arial, -apple-system, sans-serif" font-size="21" fill="#4c0519">Secara teknis arsitektur operator selular, Add Roamer bersifat berjangka.</text>
-            <text x="35" y="220" font-family="Arial, -apple-system, sans-serif" font-size="21" font-weight="bold" fill="#be123c">Tidak ada bypass Add Roamer yang bisa aktif seumur hidup.</text>
-            <text x="35" y="262" font-family="Arial, -apple-system, sans-serif" font-size="19" fill="#881337">Patuhi aturan resmi agar IMEI &amp; perangkat Anda selalu aman terlindungi.</text>
-        </g>
-
-        <!-- 5. Card 2: Durasi Resmi (redesigned) -->
-        <g transform="translate(70, 1025)" filter="url(#cardShadow)">
-            <rect width="940" height="330" rx="26" fill="#f0fdf4" stroke="#10b981" stroke-width="2"/>
-            <rect x="30" y="24" width="48" height="48" rx="12" fill="#dcfce7"/>
-            <text x="54" y="56" font-family="Arial, sans-serif" font-size="26" text-anchor="middle" fill="#059669" font-weight="bold">✓</text>
-            <text x="96" y="57" font-family="Arial, -apple-system, sans-serif" font-size="28" font-weight="bold" fill="#065f46">HANYA TERSEDIA OPSI 1 BULAN &amp; 3 BULAN</text>
-            <line x1="30" y1="92" x2="910" y2="92" stroke="#bbf7d0" stroke-width="1.2"/>
-
-            <text x="35" y="136" font-family="Arial, -apple-system, sans-serif" font-size="21" fill="#064e3b">Ry-ITSolutions hanya melayani paket resmi aktivasi 1 Bulan &amp; 3 Bulan.</text>
-            <text x="35" y="178" font-family="Arial, -apple-system, sans-serif" font-size="21" fill="#064e3b">Mendukung All Operator Indonesia: Telkomsel, Indosat, XL, Tri, SF.</text>
-            <text x="35" y="220" font-family="Arial, -apple-system, sans-serif" font-size="21" fill="#064e3b">Seluruh pengerjaan bergaransi penuh sesuai masa aktif yang dipilih.</text>
-            <text x="35" y="262" font-family="Arial, -apple-system, sans-serif" font-size="21" font-weight="bold" fill="#047857">Transaksi 100% transparan, aman &amp; tercatat otomatis</text>
-            <text x="52" y="298" font-family="Arial, -apple-system, sans-serif" font-size="21" font-weight="bold" fill="#065f46">ke dalam nota invoice digital resmi.</text>
-        </g>
-
-        <!-- 6. Footer Kontak Resmi & Web (redesigned) -->
-        <g transform="translate(70, 1400)" filter="url(#cardShadow)">
-            <rect width="940" height="180" rx="24" fill="#ffffff" stroke="${theme.primaryColor}" stroke-width="2"/>
-            <text x="470" y="50" font-family="Arial, -apple-system, sans-serif" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="middle">Konsultasi Resmi &amp; Cek IMEI</text>
-
-            <g transform="translate(320, 82)">
-                <circle cx="0" cy="0" r="13" fill="none" stroke="${theme.primaryColor}" stroke-width="2.5"/>
-                <ellipse cx="0" cy="0" rx="5.5" ry="13" fill="none" stroke="${theme.primaryColor}" stroke-width="2"/>
-                <line x1="-13" y1="0" x2="13" y2="0" stroke="${theme.primaryColor}" stroke-width="2"/>
-            </g>
-            <text x="350" y="90" font-family="Arial, -apple-system, sans-serif" font-size="30" font-weight="bold" fill="${theme.primaryColor}">ry-itsolutionts.web.id</text>
-            <text x="470" y="126" font-family="Arial, -apple-system, sans-serif" font-size="18" fill="#64748b" text-anchor="middle">Ry-ITSolutions Solusi Digital &amp; Jaringan Terpercaya</text>
-        </g>
-    </svg>
-    `;
+    const dateWIB = new Date().toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    return storyDark.renderDisclaimerStory({ bg, logoUri: getAddRoamerLogoUri(), dateWIB, track });
 }
+
 
 /**
  * Buat dan Publikasikan Banner "OPEN TODAY" & "DISCLAIMER" ke Story
@@ -1559,75 +1463,10 @@ async function publishOpenStory(options = {}) {
 }
 
 async function generateNewServiceSvg(theme, serviceName, speed, timestampWIB, dateWIB) {
-    const targetW = 1080;
-    const targetH = 1920;
-    const speedLabel = (speed || 'fast').toUpperCase();
     const bg = await getStoryBackgroundMarkup(theme);
-
-    return `
-    <svg width="${targetW}" height="${targetH}" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-            ${bg.defs}
-            <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="120%">
-                <feDropShadow dx="0" dy="8" stdDeviation="16" flood-color="#0f172a" flood-opacity="0.04"/>
-            </filter>
-        </defs>
-
-        <!-- Background: foto curated hari ini / gradient fallback -->
-        ${bg.body}
-
-        <!-- Top Branding Logo (y=220) -->
-        <g transform="translate(475, 220)" filter="url(#cardShadow)">
-            <rect width="130" height="130" rx="28" fill="#ffffff" stroke="${theme.primaryColor}" stroke-width="2.5"/>
-            <image href="${getAddRoamerLogoUri()}" x="8" y="8" width="114" height="114" preserveAspectRatio="xMidYMid meet"/>
-        </g>
-
-        <!-- Status Pill Badge -->
-        <rect x="345" y="380" width="390" height="46" rx="23" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.8"/>
-        <circle cx="375" cy="403" r="7" fill="${theme.primaryColor}"/>
-        <text x="550" y="411" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="19" font-weight="bold" fill="${theme.primaryColor}" text-anchor="middle">NEW SERVICE RELEASE</text>
-
-        <!-- Main Headlines -->
-        <text x="540" y="500" font-family="'Plus Jakarta Sans', Arial, -apple-system, sans-serif" font-size="70" font-weight="900" fill="#0f172a" text-anchor="middle" letter-spacing="1">MENU BARU HADIR!</text>
-        <text x="540" y="560" font-family="'Plus Jakarta Sans', Arial, -apple-system, sans-serif" font-size="38" font-weight="900" fill="${theme.primaryColor}" text-anchor="middle" letter-spacing="1.5">${escapeXml(serviceName)}</text>
-        <text x="540" y="605" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="23" font-weight="500" fill="#64748b" text-anchor="middle">Resmi Dibuka • ${dateWIB}</text>
-
-        <!-- Highlight Card (y=650, height=530) -->
-        <g transform="translate(70, 650)" filter="url(#cardShadow)">
-            <rect width="940" height="530" rx="30" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
-            
-            <text x="470" y="64" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="28" font-weight="bold" fill="#0f172a" text-anchor="middle">DETAIL LAYANAN TERBARU</text>
-            <line x1="60" y1="96" x2="880" y2="96" stroke="#e2e8f0" stroke-width="1.5"/>
-
-            <!-- Item 1: Nama Layanan & Garansi -->
-            <rect x="50" y="130" width="60" height="60" rx="16" fill="#eff6ff"/>
-            <text x="80" y="170" font-family="Arial, sans-serif" font-size="30" fill="${theme.primaryColor}" text-anchor="middle">⚡</text>
-            <text x="135" y="156" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="29" font-weight="bold" fill="#0f172a">${escapeXml(serviceName)}</text>
-            <text x="135" y="192" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="22" fill="#475569">Jalur Khusus Prioritas Resmi &amp; 100% Bergaransi Sinyal</text>
-
-            <!-- Item 2: Kecepatan Proses -->
-            <rect x="50" y="260" width="60" height="60" rx="16" fill="#f0fdf4"/>
-            <text x="80" y="300" font-family="Arial, sans-serif" font-size="30" fill="#16a34a" text-anchor="middle">🚀</text>
-            <text x="135" y="286" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="28" font-weight="bold" fill="#0f172a">Mode Pengerjaan: Server ${speedLabel}</text>
-            <text x="135" y="322" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="22" fill="#475569">Langsung diantrekan ke server kloter aktif tanpa jeda lama</text>
-
-            <!-- Item 3: Transparan Tanpa Drama -->
-            <rect x="50" y="390" width="60" height="60" rx="16" fill="#fef3c7"/>
-            <text x="80" y="430" font-family="Arial, sans-serif" font-size="30" fill="#d97706" text-anchor="middle">🛡️</text>
-            <text x="135" y="416" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="28" font-weight="bold" fill="#0f172a">All Operator &amp; Transparan</text>
-            <text x="135" y="452" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="22" fill="#059669">Nota &amp; kartu garansi digital otomatis tersimpan di web</text>
-        </g>
-
-        <!-- Footer Card -->
-        <g transform="translate(70, 1220)" filter="url(#cardShadow)">
-            <rect width="940" height="210" rx="26" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
-            <text x="470" y="56" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="26" font-weight="bold" fill="#0f172a" text-anchor="middle">Pemesanan &amp; Cek Layanan Via Website / WA</text>
-            <text x="470" y="116" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="36" font-weight="900" fill="${theme.primaryColor}" text-anchor="middle">ry-itsolutionts.web.id</text>
-            <text x="470" y="166" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="21" fill="#64748b" text-anchor="middle">Pengerjaan otomatis bergaransi resmi • Slot terbatas!</text>
-        </g>
-    </svg>
-    `;
+    return storyDark.renderNewServiceStory({ bg, logoUri: getAddRoamerLogoUri(), dateWIB, serviceName, speed });
 }
+
 
 async function publishNewServiceStory(serviceName, speed = "fast") {
     const theme = getSoftDailyTheme();
@@ -2319,219 +2158,28 @@ async function generateRiveraUpdateGraphic(parsedData, options = {}) {
         return await sharp(Buffer.from(out)).jpeg({ quality: 95 }).toBuffer();
     }
 
-    const numCards = services.length;
-    const cardH = numCards > 3 ? 120 : 135;
-    const cardStep = numCards > 3 ? 135 : 155;
-    const startCardsY = 595;
+    // READY / PARTIAL / DONE / CLOSE LIST SLOW sekarang memakai kit gelap yang sama
+    // dengan story CLOSED, bukan kartu putih pastel lagi.
+    const displayServices = services.map(s => ({
+        name: getDisplayServiceName(s.name || '').replace(/smartfren/gi, 'SF')
+            .replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}]/gu, ''),
+        desc: sanitizeStoryText((s.desc || '').replace(/smartfren/gi, 'SF'))
+            .replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}]/gu, ''),
+        status: s.status
+    }));
 
-    const cardsSvg = services.map((s, idx) => {
-        const yPos = startCardsY + (idx * cardStep);
-        const isCardDoneTonight = s.status === "DONE_TONIGHT";
-        const isCardNextBatch = s.status === "NEXT_BATCH";
-        const isCardDone = s.status === "DONE" || isDone;
-        const isCardReady = s.status === "READY" && !isCardDone && !isCardDoneTonight && !isCardNextBatch;
-
-        let badgeColor = "#059669";
-        let badgeBg = "#dcfce7";
-        let badgeBorder = "#86efac";
-        let badgeText = "READY";
-        let cardBg = "#ffffff";
-        let cardBorder = "#cbd5e1";
-
-        if (isCardDoneTonight) {
-            badgeColor = "#059669";
-            badgeBg = "#dcfce7";
-            badgeBorder = "#86efac";
-            badgeText = "DONE MALAM INI";
-            cardBg = "#f0fdf4";
-            cardBorder = "#bbf7d0";
-        } else if (isCardNextBatch) {
-            badgeColor = "#2563eb";
-            badgeBg = "#eff6ff";
-            badgeBorder = "#bfdbfe";
-            badgeText = "KLOTER BESOK";
-            cardBg = "#ffffff";
-            cardBorder = "#cbd5e1";
-        } else if (isCardDone) {
-            badgeColor = "#059669";
-            badgeBg = "#dcfce7";
-            badgeBorder = "#86efac";
-            badgeText = "SELESAI";
-            cardBg = "#f0fdf4";
-            cardBorder = "#bbf7d0";
-        } else if (!isCardReady) {
-            badgeColor = "#e11d48";
-            badgeBg = "#ffe4e6";
-            badgeBorder = "#fca5a5";
-            badgeText = s.status === "FULL_SLOT" ? "FULL SLOT" : "CLOSED";
-            cardBg = "#fff1f2";
-            cardBorder = "#fecdd3";
-        }
-
-        const cleanName = escapeXml(getDisplayServiceName(s.name).replace(/smartfren/gi, 'SF').replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}]/gu, ''));
-        const cleanDesc = escapeXml(sanitizeStoryText(s.desc ? s.desc.replace(/smartfren/gi, 'SF').replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}]/gu, '') : ''));
-        const pillY = numCards > 3 ? 37 : 44;
-        const textTitleY = numCards > 3 ? 52 : 58;
-        const textDescY = numCards > 3 ? 88 : 98;
-        const titleFontSize = numCards > 3 ? 26 : 28;
-        const descFontSize = numCards > 3 ? 18 : 20;
-
-        return `
-            <g transform="translate(80, ${yPos})">
-                <rect width="920" height="${cardH}" rx="24" fill="${cardBg}" stroke="${cardBorder}" stroke-width="2"/>
-                <text x="40" y="${textTitleY}" font-family="Arial, -apple-system, sans-serif" font-size="${titleFontSize}" font-weight="900" fill="#0f172a">${cleanName}</text>
-                <text x="40" y="${textDescY}" font-family="Arial, -apple-system, sans-serif" font-size="${descFontSize}" font-weight="500" fill="#475569">${cleanDesc}</text>
-                
-                <!-- Status Pill -->
-                <rect x="690" y="${pillY}" width="190" height="46" rx="23" fill="${badgeBg}" stroke="${badgeBorder}" stroke-width="1.6"/>
-                <circle cx="715" cy="${pillY + 23}" r="6" fill="${badgeColor}"/>
-                <text x="785" y="${pillY + 30}" font-family="Arial, -apple-system, sans-serif" font-size="16" font-weight="bold" fill="${badgeColor}" text-anchor="middle">${badgeText}</text>
-            </g>
-        `;
-    }).join("\n");
-
-    // Dynamic positioning for slogan card and footer info card so they never collide
-    const lastCardBottom = startCardsY + (numCards * cardStep) - (cardStep - cardH);
-    const noteY = Math.max(lastCardBottom + 25, 1075);
-    const noteH = numCards > 3 ? 80 : 88;
-    const noteTextY = numCards > 3 ? 49 : 54;
-    const footerY = noteY + noteH + 25;
-    const footerH = numCards > 3 ? 190 : 200;
-
-    // 5 Tampilan Desain Berbeda: ALL READY vs PARTIAL CLOSE vs FULL CLOSE vs DONE vs CLOSE_LIST_SLOW
-    let badgeBgTop = "#dcfce7";
-    let badgeStrokeTop = "#86efac";
-    let badgeTextTop = "LIVE SERVER UPDATE";
-    let badgeTextColorTop = "#15803d";
-    let dotColorTop = "#16a34a";
-    let mainTitle = "READY";
-    let mainTitleFontSize = 76;
-    let mainTitleLetterSpacing = 6;
-    let mainTitleColor = "#0f172a";
-    let mainSubTitle = "SLOT & JALUR ON HARI INI";
-    let mainSubTitleColor = theme.primaryColor;
-
-    if (isCloseListSlow) {
-        badgeBgTop = "#eff6ff";
-        badgeStrokeTop = "#bfdbfe";
-        badgeTextTop = "CUT-OFF KLOTER HARI INI";
-        badgeTextColorTop = "#1e3a8a";
-        dotColorTop = "#2563eb";
-        mainTitle = "CLOSE LIST 3B SLOW";
-        mainTitleFontSize = 52;
-        mainTitleLetterSpacing = 3;
-        mainTitleColor = "#1e3a8a";
-        const cutoffLabel = parsedData.cutoffTime ? `${parsedData.cutoffTime} WIB` : "15.00 WIB";
-        mainSubTitle = `ORDER SEBELUM ${cutoffLabel} SELESAI MALAM INI`;
-        mainSubTitleColor = "#2563eb";
-    } else if (isDone) {
-        badgeBgTop = "#d1fae5";
-        badgeStrokeTop = "#6ee7b7";
-        badgeTextTop = "BATCH COMPLETED • SELESAI";
-        badgeTextColorTop = "#047857";
-        dotColorTop = "#059669";
-        mainTitle = parsedData.title || "DONE 3B SLOW";
-        mainTitleFontSize = 56;
-        mainTitleLetterSpacing = 3;
-        mainTitleColor = "#047857";
-        mainSubTitle = "ANTREAN BERHASIL SELESAI DIPROSES";
-        mainSubTitleColor = "#059669";
-    } else if (isPartialClose) {
-        badgeBgTop = "#fef3c7";
-        badgeStrokeTop = "#fcd34d";
-        badgeTextTop = "UPDATE STATUS LAYANAN";
-        badgeTextColorTop = "#b45309";
-        dotColorTop = "#f59e0b";
-        mainTitle = "UPDATE SLOT";
-        mainTitleFontSize = 58;
-        mainTitleLetterSpacing = 3;
-        mainTitleColor = "#0f172a";
-        mainSubTitle = "SEBAGIAN TUTUP • JALUR LAIN TETAP READY";
-        mainSubTitleColor = "#d97706";
-    }
-
-    // Catatan slogan rapi & profesional (tidak menggunakan teks mentah chat berantakan)
-    let displayNote = STORY_READY_LIST;
-    let noteCardBg = "#eff6ff";
-    let noteCardBorder = theme.primaryColor;
-    let noteTextColor = theme.primaryColor;
-
-    if (isCloseListSlow) {
-        displayNote = `${STORY_HOURS_NOTICE} • Antrean Otomatis`;
-        noteCardBg = "#eff6ff";
-        noteCardBorder = "#3b82f6";
-        noteTextColor = "#1d4ed8";
-    } else if (isDone) {
-        displayNote = "3B SF Slow Selesai Diproses • Cek Status Resmi di Web";
-        noteCardBg = "#f0fdf4";
-        noteCardBorder = "#86efac";
-        noteTextColor = "#15803d";
-    } else if (isFullClose) {
-        displayNote = sanitizeStoryText(parsedData.note || `${STORY_HOURS_NOTICE} • Sampai Jumpa di Kloter Berikutnya`);
-        noteCardBg = "#fff1f2";
-        noteCardBorder = "#fda4af";
-        noteTextColor = "#e11d48";
-    } else if (isPartialClose) {
-        displayNote = "Sebagian Jalur Tutup • Jalur Lain Tetap Ready";
-        noteCardBg = "#fffbeb";
-        noteCardBorder = "#fde68a";
-        noteTextColor = "#b45309";
-    }
-
-    const svg = `
-        <svg width="${targetW}" height="${targetH}" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-                ${bg.defs}
-                <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="120%">
-                    <feDropShadow dx="0" dy="8" stdDeviation="16" flood-color="#0f172a" flood-opacity="0.04"/>
-                </filter>
-            </defs>
-
-            <!-- Background: foto curated hari ini / gradient fallback -->
-            ${bg.body}
-
-            <!-- Logo Seal ADD ROAMER ALL PROVIDER (y=224, proporsional dan rapi) -->
-            <g transform="translate(485, 224)" filter="url(#cardShadow)">
-                <rect width="110" height="110" rx="24" fill="#ffffff" stroke="${theme.primaryColor}" stroke-width="2.5"/>
-                <image href="${getAddRoamerLogoUri()}" x="5" y="5" width="100" height="100" preserveAspectRatio="xMidYMid meet"/>
-            </g>
-
-            <!-- Pill Badge (y=350, lega dan terpisah jelas dari Headline) -->
-            <rect x="325" y="350" width="430" height="40" rx="20" fill="${badgeBgTop}" stroke="${badgeStrokeTop}" stroke-width="1.8"/>
-            <circle cx="352" cy="370" r="6" fill="${dotColorTop}"/>
-            <text x="548" y="376" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="16" font-weight="bold" fill="${badgeTextColorTop}" text-anchor="middle">${escapeXml(badgeTextTop)}</text>
-
-            <!-- Main Headline (y=462, lega tanpa tabrakan dengan badge di atasnya) -->
-            <text x="540" y="462" font-family="'Plus Jakarta Sans', 'Montserrat', 'Inter', -apple-system, sans-serif" font-size="${mainTitleFontSize}" font-weight="900" fill="${mainTitleColor}" text-anchor="middle" letter-spacing="${mainTitleLetterSpacing}">${escapeXml(mainTitle)}</text>
-            <text x="540" y="508" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif" font-size="25" font-weight="800" fill="${mainSubTitleColor}" text-anchor="middle" letter-spacing="1">${escapeXml(mainSubTitle)}</text>
-            <text x="540" y="544" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="20" font-weight="500" fill="#64748b" text-anchor="middle">Update Pukul ${timestampWIB} WIB • ${dateWIB}</text>
-
-            <!-- Dynamic Service Cards -->
-            <g filter="url(#cardShadow)">
-                ${cardsSvg}
-            </g>
-
-            <!-- Slogan Guarantee Card (Bebas emoji rusak, tema warna dinamis & anti overflow) -->
-            <g transform="translate(80, ${noteY})" filter="url(#cardShadow)">
-                <rect width="920" height="${noteH}" rx="22" fill="${noteCardBg}" stroke="${noteCardBorder}" stroke-width="2"/>
-                <text x="460" y="${noteTextY}" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="23" font-weight="900" fill="${noteTextColor}" text-anchor="middle">${escapeXml(displayNote)}</text>
-            </g>
-
-            <!-- Footer Info Card -->
-            <g transform="translate(80, ${footerY})" filter="url(#cardShadow)">
-                <rect width="920" height="${footerH}" rx="24" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
-                <text x="460" y="52" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="25" font-weight="bold" fill="#0f172a" text-anchor="middle">Pemesanan &amp; Antrean Via Web / WhatsApp</text>
-                
-                <g transform="translate(310, 104)">
-                    <circle cx="0" cy="0" r="14" fill="none" stroke="${theme.primaryColor}" stroke-width="2.5"/>
-                    <ellipse cx="0" cy="0" rx="6" ry="14" fill="none" stroke="${theme.primaryColor}" stroke-width="2"/>
-                    <line x1="-14" y1="0" x2="14" y2="0" stroke="${theme.primaryColor}" stroke-width="2"/>
-                </g>
-                <text x="340" y="113" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="34" font-weight="bold" fill="${theme.primaryColor}">ry-itsolutionts.web.id</text>
-                <text x="460" y="160" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="18" fill="#64748b" text-anchor="middle">${STORY_HOURS_NOTICE} • Pengerjaan sesuai antrean</text>
-            </g>
-        </svg>
-    `;
+    const mode = isCloseListSlow ? 'CLOSE_LIST_SLOW' : (isDone ? 'DONE' : (isPartialClose ? 'PARTIAL_CLOSE' : 'READY'));
+    const svg = storyDark.renderStatusStory({
+        bg,
+        logoUri: getAddRoamerLogoUri(),
+        dateWIB,
+        timestampWIB,
+        mode,
+        services: displayServices,
+        title: parsedData.title,
+        cutoffTime: parsedData.cutoffTime,
+        note: parsedData.note || null
+    });
 
     if (options.returnSvg) return svg;
     return await sharp(Buffer.from(svg)).jpeg({ quality: 95 }).toBuffer();
