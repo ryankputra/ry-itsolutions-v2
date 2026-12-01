@@ -62,6 +62,7 @@ const TRENDING_TRACKS = [
 const { getRandomDJTrack, getUniqueDJTracks, getActiveDJTracks } = require('./tiktokDJService');
 const { renderV6, ORDER_CONTENT } = require('./storyVisualV6');
 const storyDark = require('./storyDarkV7');
+const { getTodayStoryTheme } = require('./storyThemeDeck');
 
 function getRandomTrack() {
     try {
@@ -1350,14 +1351,16 @@ async function generateSoftOpenSvg(theme, timestampWIB, dateWIB, bgOverride = nu
         cta: 'Fast Response via WhatsApp & Web'
     };
     const bg = bgOverride || await getStoryBackgroundMarkup(theme);
-    return storyDark.renderOpenStory({ bg, logoUri: getAddRoamerLogoUri(), dateWIB, timestampWIB, content });
+    const storyTheme = await getTodayStoryTheme();
+    return storyDark.renderOpenStory({ bg, logoUri: getAddRoamerLogoUri(), dateWIB, timestampWIB, content, theme: storyTheme });
 }
 
 async function generateSoftDisclaimerSvg(theme, musicTrack, bgOverride = null) {
     const track = musicTrack || getRandomTrack();
     const bg = bgOverride || await getStoryBackgroundMarkup(theme);
     const dateWIB = new Date().toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    return storyDark.renderDisclaimerStory({ bg, logoUri: getAddRoamerLogoUri(), dateWIB, track });
+    const storyTheme = await getTodayStoryTheme();
+    return storyDark.renderDisclaimerStory({ bg, logoUri: getAddRoamerLogoUri(), dateWIB, track, theme: storyTheme });
 }
 
 
@@ -1464,7 +1467,8 @@ async function publishOpenStory(options = {}) {
 
 async function generateNewServiceSvg(theme, serviceName, speed, timestampWIB, dateWIB) {
     const bg = await getStoryBackgroundMarkup(theme);
-    return storyDark.renderNewServiceStory({ bg, logoUri: getAddRoamerLogoUri(), dateWIB, serviceName, speed });
+    const storyTheme = await getTodayStoryTheme();
+    return storyDark.renderNewServiceStory({ bg, logoUri: getAddRoamerLogoUri(), dateWIB, serviceName, speed, theme: storyTheme });
 }
 
 
@@ -2169,6 +2173,7 @@ async function generateRiveraUpdateGraphic(parsedData, options = {}) {
     }));
 
     const mode = isCloseListSlow ? 'CLOSE_LIST_SLOW' : (isDone ? 'DONE' : (isPartialClose ? 'PARTIAL_CLOSE' : 'READY'));
+    const storyTheme = await getTodayStoryTheme();
     const svg = storyDark.renderStatusStory({
         bg,
         logoUri: getAddRoamerLogoUri(),
@@ -2178,7 +2183,8 @@ async function generateRiveraUpdateGraphic(parsedData, options = {}) {
         services: displayServices,
         title: parsedData.title,
         cutoffTime: parsedData.cutoffTime,
-        note: parsedData.note || null
+        note: parsedData.note || null,
+        theme: storyTheme
     });
 
     if (options.returnSvg) return svg;
@@ -2373,6 +2379,7 @@ module.exports = {
     getStoryBackgroundSvg,
     getStoryBackgroundMode,
     setStoryBackgroundMode,
+    getAddRoamerLogoUri,
     generateSoftOpenSvg,
     generateSoftDisclaimerSvg,
     generateNewServiceSvg,
