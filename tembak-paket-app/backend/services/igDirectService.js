@@ -2182,26 +2182,29 @@ function syncRiveraDailyServices(incomingServices = [], isFullClose = false) {
  * Terpisah dari layout READY supaya tidak terlihat seperti template pastel yang sama.
  */
 function renderCloseStorySvg({ bg, services, timestampWIB, dateWIB, note }) {
-    const items = (services || []).slice(0, 4);
-    const rowH = 132, rowGap = 20, startY = 900;
+    const items = (services || []).slice(0, 3);
+    const rowH = 118, rowGap = 16, startY = 900;
     const rows = items.map((s, i) => {
         const y = startY + i * (rowH + rowGap);
         const name = escapeXml(getDisplayServiceName(s.name || '').replace(/smartfren/gi, 'SF')
             .replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}]/gu, ''));
         const desc = escapeXml(sanitizeStoryText(s.desc || 'Full Slot / Ditutup Sementara'));
         return `<g transform="translate(90,${y})">
-            <rect width="900" height="${rowH}" rx="26" fill="#0B1220" opacity="0.74" stroke="#FB7185" stroke-opacity="0.28" stroke-width="1.5"/>
-            <rect x="0" y="20" width="6" height="${rowH - 40}" rx="3" fill="#F43F5E"/>
-            <text x="42" y="54" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="34" font-weight="800" fill="#FFFFFF">${name}</text>
-            <text x="42" y="88" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="20" font-weight="500" fill="#CBD5E1">${desc}</text>
-            <rect x="726" y="37" width="146" height="44" rx="22" fill="#F43F5E" opacity="0.18"/>
-            <circle cx="750" cy="59" r="5.5" fill="#FB7185"/>
-            <text x="768" y="65" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="18" font-weight="800" fill="#FDA4AF" letter-spacing="1">CLOSED</text>
+            <rect width="900" height="${rowH}" rx="26" fill="#0B1220" opacity="0.78" stroke="#FB7185" stroke-opacity="0.26" stroke-width="1.5"/>
+            <rect x="0" y="18" width="6" height="${rowH - 36}" rx="3" fill="#F43F5E"/>
+            <text x="40" y="50" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="33" font-weight="800" fill="#FFFFFF">${name}</text>
+            <text x="40" y="84" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="19" font-weight="500" fill="#CBD5E1">${desc}</text>
+            <rect x="710" y="36" width="150" height="44" rx="22" fill="#F43F5E" opacity="0.18"/>
+            <circle cx="734" cy="58" r="5.5" fill="#FB7185"/>
+            <text x="752" y="64" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="17" font-weight="800" fill="#FDA4AF" letter-spacing="1">CLOSED</text>
         </g>`;
     }).join('');
 
-    const noteY = startY + items.length * (rowH + rowGap) + 30;
-    const noteText = escapeXml(sanitizeStoryText(note || '3B Slow Tetap Tersedia • Sampai Jumpa di Kloter Berikutnya'));
+    const noteY = startY + items.length * (rowH + rowGap);
+    const rawNote = sanitizeStoryText(note || '')
+        .replace(/^3B\s*(SF\s*)?SLOW\s*(TETAP\s*TERSEDIA|READY|BUKA|OPEN)?\s*[\u2022\-–|,]?\s*/i, '')
+        .trim();
+    const noteText = escapeXml(rawNote || 'Tetap Dibuka • Antrean Diproses Malam Ini');
 
     return `
     <svg width="1080" height="1920" xmlns="http://www.w3.org/2000/svg">
@@ -2217,42 +2220,47 @@ function renderCloseStorySvg({ bg, services, timestampWIB, dateWIB, note }) {
         <rect width="1080" height="1920" fill="url(#closeVeil)"/>
 
         <!-- Brand bar -->
-        <g transform="translate(90,190)">
-            <rect width="58" height="58" rx="16" fill="#F43F5E"/>
-            <text x="29" y="40" text-anchor="middle" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="30" font-weight="900" fill="#FFFFFF">R</text>
-            <text x="76" y="39" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="27" font-weight="800" letter-spacing="3" fill="#FFFFFF">RY-ITSOLUTIONS</text>
+        <g transform="translate(90,176)">
+            <rect width="92" height="92" rx="26" fill="#FFFFFF"/>
+            <image href="${getAddRoamerLogoUri()}" x="6" y="6" width="80" height="80" preserveAspectRatio="xMidYMid meet"/>
+            <text x="116" y="42" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="27" font-weight="800" letter-spacing="3" fill="#FFFFFF">RY-ITSOLUTIONS</text>
+            <text x="116" y="72" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="2.5" fill="#FDA4AF">SERVER PUSAT • STATUS JALUR</text>
         </g>
-        <text x="990" y="228" text-anchor="end" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="19" font-weight="600" fill="#94A3B8">${escapeXml(dateWIB)}</text>
+        <text x="990" y="232" text-anchor="end" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="19" font-weight="600" fill="#94A3B8">${escapeXml(dateWIB)}</text>
 
         <!-- Status pill -->
-        <g transform="translate(90,300)">
-            <rect width="360" height="52" rx="26" fill="#F43F5E" opacity="0.2"/>
+        <g transform="translate(90,320)">
+            <rect width="360" height="52" rx="26" fill="#F43F5E" opacity="0.2" stroke="#FB7185" stroke-opacity="0.4" stroke-width="1.5"/>
             <circle cx="28" cy="26" r="6" fill="#FB7185"/>
             <text x="48" y="33" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="19" font-weight="800" letter-spacing="1.5" fill="#FDA4AF">ORDERAN KLOTER CLOSED</text>
         </g>
 
         <!-- Headline -->
-        <text x="90" y="600" font-family="'Plus Jakarta Sans', 'Inter', Arial, sans-serif" font-size="190" font-weight="900" letter-spacing="-6" fill="#FFFFFF">CLOSED</text>
-        <rect x="96" y="640" width="180" height="10" rx="5" fill="#F43F5E"/>
-        <text x="90" y="722" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="30" font-weight="800" letter-spacing="5" fill="#FDA4AF">ORDERAN KLOTER DITUTUP</text>
-        <text x="90" y="772" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="21" font-weight="500" fill="#94A3B8">Update Pukul ${timestampWIB} WIB • Pengerjaan sesuai antrean</text>
+        <text x="90" y="596" font-family="'Plus Jakarta Sans', 'Inter', Arial, sans-serif" font-size="172" font-weight="900" letter-spacing="-5" fill="#FFFFFF">CLOSED</text>
+        <rect x="96" y="634" width="190" height="10" rx="5" fill="#F43F5E"/>
+        <text x="90" y="712" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="30" font-weight="800" letter-spacing="4" fill="#FDA4AF">ORDERAN KLOTER DITUTUP</text>
+        <text x="90" y="758" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="21" font-weight="500" fill="#94A3B8">Update Pukul ${timestampWIB} WIB • Pengerjaan sesuai antrean</text>
 
         <!-- Divider -->
-        <line x1="90" y1="838" x2="990" y2="838" stroke="#FB7185" stroke-opacity="0.35" stroke-width="2"/>
+        <line x1="90" y1="806" x2="990" y2="806" stroke="#FB7185" stroke-opacity="0.35" stroke-width="2"/>
+        <text x="90" y="862" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="18" font-weight="800" letter-spacing="4" fill="#94A3B8">STATUS JALUR HARI INI</text>
 
         ${rows}
 
-        <!-- Highlight band: jalur yang masih buka -->
+        <!-- Jalur yang masih buka -->
         <g transform="translate(90,${noteY})">
-            <rect width="900" height="96" rx="24" fill="#FFFFFF"/>
-            <rect x="0" y="0" width="8" height="96" rx="4" fill="#10B981"/>
-            <text x="40" y="42" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="23" font-weight="800" fill="#0F172A">${noteText}</text>
-            <text x="40" y="72" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="18" font-weight="600" fill="#475569">Pemesanan tetap dibuka via web 24 jam</text>
+            <rect width="900" height="${rowH}" rx="26" fill="#052E21" stroke="#34D399" stroke-opacity="0.55" stroke-width="2"/>
+            <rect x="0" y="18" width="6" height="${rowH - 36}" rx="3" fill="#34D399"/>
+            <text x="40" y="50" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="32" font-weight="800" fill="#FFFFFF">3B SF SLOW</text>
+            <text x="40" y="84" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="19" font-weight="500" fill="#A7F3D0">${noteText}</text>
+            <rect x="710" y="36" width="150" height="44" rx="22" fill="#34D399" opacity="0.16"/>
+            <circle cx="734" cy="58" r="5.5" fill="#34D399"/>
+            <text x="752" y="64" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="17" font-weight="800" fill="#6EE7B7" letter-spacing="1">READY</text>
         </g>
 
         <!-- Footer -->
-        <g transform="translate(90,${noteY + 126})">
-            <rect width="900" height="150" rx="26" fill="#0B1220" opacity="0.74" stroke="#334155" stroke-width="1.5"/>
+        <g transform="translate(90,${noteY + rowH + 36})">
+            <rect width="900" height="150" rx="26" fill="#0B1220" opacity="0.8" stroke="#334155" stroke-width="1.5"/>
             <text x="450" y="46" text-anchor="middle" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="22" font-weight="700" fill="#E2E8F0">Pemesanan &amp; Antrean Via Web / WhatsApp</text>
             <text x="450" y="96" text-anchor="middle" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="34" font-weight="800" fill="#60A5FA">ry-itsolutionts.web.id</text>
             <text x="450" y="128" text-anchor="middle" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="17" font-weight="500" fill="#94A3B8">Web buka 24 jam • WA tutup 22.00 WIB • Pengerjaan sesuai antrean</text>
