@@ -116,17 +116,40 @@ const allowedOrigins = [
     process.env.FRONTEND_URL
 ].filter(Boolean);
 
+function isAllowedOrigin(origin) {
+    return Boolean(
+        allowedOrigins.includes(origin) ||
+        origin.startsWith('http://localhost:') ||
+        origin.startsWith('http://127.0.0.1:') ||
+        origin.startsWith('http://192.168.') ||
+        origin.includes('telegram.org') ||
+        /^https?:\/\/([a-z0-9-]+\.)*ry-itsolutiont?s?\.web\.id$/i.test(origin)
+    );
+}
+
+app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (!origin || isAllowedOrigin(origin)) return next();
+    // Tolak rapi (403 JSON) supaya tidak jadi 500 + log error tiap permintaan asing
+    res.status(403).json({ status: false, message: 'Origin tidak diizinkan.' });
+});
+
+// Paksa HTTPS kalau request masuk lewat http:// (Cloudflare "Always Use HTTPS" belum aktif).
+// Cookie sesi sudah Secure, tapi tanpa ini password tetap terkirim polos di jaringan.
+app.use((req, res, next) => {
+    const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    if (proto !== 'http') return next();
+    const host = req.headers['x-forwarded-host'] || req.headers.host;
+    if (!host) return next();
+    const target = `https://${host}${req.originalUrl}`;
+    if (req.method === 'GET' || req.method === 'HEAD') return res.redirect(301, target);
+    return res.redirect(308, target);
+});
+
 app.use(cors({
     origin: (origin, callback) => {
         if (!origin) return callback(null, true);
-        if (
-            allowedOrigins.includes(origin) ||
-            origin.startsWith('http://localhost:') ||
-            origin.startsWith('http://127.0.0.1:') ||
-            origin.startsWith('http://192.168.') ||
-            origin.includes('telegram.org') ||
-            /^https?:\/\/([a-z0-9-]+\.)*ry-itsolutiont?s?\.web\.id$/i.test(origin)
-        ) {
+        if (isAllowedOrigin(origin)) {
             return callback(null, true);
         }
         return callback(new Error('Blocked by CORS policy: Origin unauthorized'));

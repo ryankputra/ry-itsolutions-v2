@@ -35,6 +35,39 @@ function readModalPrice(detail, svc) {
     return candidates.map(v => Number(v)).find(n => Number.isFinite(n) && n > 0) || 0;
 }
 
+// Harga jual yang diatur admin (settings: ceirgo_price_<code>).
+// Dipakai agar data publik tidak perlu membawa harga modal dari supplier.
+async function loadSellPrices() {
+    if (!dbAll) return {};
+    const rows = await dbAll("SELECT key, value FROM settings WHERE key LIKE 'ceirgo_price_%'");
+    return (rows || []).reduce((acc, row) => {
+        const normalizedKey = String(row.key)
+            .replace(/^ceirgo_price_ceirgo_price_/, 'ceirgo_price_')
+            .replace('ceirgo_price_', '');
+        acc[normalizedKey] = parseInt(row.value) || 0;
+        return acc;
+    }, {});
+}
+
+// Bentuk data yang boleh keluar ke publik. Objek mentah CeirGO memuat
+// service_type (kode supplier), input/result schema internal, dan rule.unit_price
+// (harga modal) — jangan pernah dikirim ke tanpa login.
+function toPublicService(svc, customNames, sellPrices) {
+    const code = svc.code;
+    const name = customNames[code] || svc.customName || svc.name || code;
+    return {
+        id: svc.id,
+        code,
+        name,
+        customName: name,
+        description: svc.description || '',
+        is_active: svc.is_active !== false,
+        open_time: svc.open_time ?? null,
+        close_time: svc.close_time ?? null,
+        price: Number(sellPrices[code]) || 0
+    };
+}
+
 function normalizeServices(payload) {
     return payload?.data?.page?.items || payload?.data?.items || payload?.data || [];
 }
@@ -66,9 +99,10 @@ function initCeirgoRoutes() {
                 } catch (e) {}
             }
 
-            const [ceirgoRes, budget] = await Promise.all([
+            const [ceirgoRes, budget, sellPrices] = await Promise.all([
                 ceirgoClient.getServices({ limit: 50 }),
-                ceirMaintenanceService.getPublicServiceBudget().catch(() => null)
+                ceirMaintenanceService.getPublicServiceBudget().catch(() => null),
+                loadSellPrices().catch(() => ({}))
             ]);
             const rawServices = !ceirgoRes.status ? DEFAULT_FALLBACK_SERVICES : normalizeServices(ceirgoRes);
             const finalRaw = Array.isArray(rawServices) && rawServices.length > 0 ? rawServices : DEFAULT_FALLBACK_SERVICES;
@@ -94,10 +128,12 @@ function initCeirgoRoutes() {
                 publicReason: budget?.publicReason || 'Layanan beroperasi normal.'
             };
 
+            const publicServices = services.map(svc => toPublicService(svc, customNames, sellPrices));
+
             res.json({
                 status: true,
-                data: services,
-                services,
+                data: publicServices,
+                services: publicServices,
                 customNames,
                 fallback: !ceirgoRes.status,
                 maintenance,
@@ -112,11 +148,10 @@ function initCeirgoRoutes() {
                     if (cnRow?.value) customNames = JSON.parse(cnRow.value);
                 } catch (e) {}
             }
-            const fallbackSvcs = DEFAULT_FALLBACK_SERVICES.map(svc => ({
-                ...svc,
-                name: customNames[svc.code] || svc.name,
-                customName: customNames[svc.code] || svc.name
-            }));
+            const fallbackSellPrices = await loadSellPrices().catch(() => ({}));
+            const fallbackSvcs = DEFAULT_FALLBACK_SERVICES.map(svc =>
+                toPublicService(svc, customNames, fallbackSellPrices)
+            );
             const maintStatus = await ceirMaintenanceService.getCeirSystemStatus(false).catch(() => ({
                 isMaintenance: false,
                 mode: 'auto',

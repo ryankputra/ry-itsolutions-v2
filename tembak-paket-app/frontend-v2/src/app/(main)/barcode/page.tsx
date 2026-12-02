@@ -138,7 +138,7 @@ export default function BarcodePage() {
         .map((svc: any) => ({
           code: svc.code,
           name: customNames[svc.code] || svc.customName || svc.name || ceirgoNameMapping[svc.code] || svc.code,
-          modalPrice: Number(svc.modalPrice ?? svc.unit_price ?? 0)
+          modalPrice: Number(svc.price ?? svc.modalPrice ?? svc.unit_price ?? 0)
         }));
 
       const merged: { code: string; name: string; modalPrice: number }[] = fromApi.length > 0
