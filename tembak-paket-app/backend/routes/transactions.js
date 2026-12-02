@@ -723,6 +723,62 @@ function checkOrkutPaymentStatus(id, uniqueAmount) {
 }
 
 // Payment Gateways Webhook (GoPay & QRIS Mutasi)
+/**
+ * Verifikasi status pembayaran langsung ke gateway (server-ke-server).
+ * Endpoint callback pembayaran bersifat publik, jadi body "PAID" dari pemanggil
+ * tidak boleh dipercaya begitu saja: tanpa verifikasi ini siapa pun bisa mengirim
+ * status PAID palsu dan saldo pengguna bertambah tanpa membayar.
+ * Mengembalikan daftar hasil per gateway; pembayaran dianggap sah jika salah satu
+ * gateway mengonfirmasi paid === true.
+ */
+async function verifyPaymentWithGateway({ amount, startTime, gopayTrxId, trxId }) {
+    const results = [];
+    const nominal = Number(amount || 0);
+    const startSec = startTime ? Math.floor(new Date(startTime).getTime() / 1000) : undefined;
+
+    if (nominal > 0) {
+        // 1. ShopeePay gateway
+        const shopeeUrl = process.env.SHOPPEPAY_GATEWAY_URL || process.env.SHOPPEPAY_URL || 'http://localhost:3003';
+        const shopeeKey = process.env.SHOPPEPAY_GATEWAY_API_KEY;
+        if (shopeeKey) {
+            try {
+                const r = await axios.post(`${shopeeUrl}/check-payment`, {
+                    amount: nominal,
+                    startTime: startSec
+                }, {
+                    headers: { 'x-api-key': shopeeKey, 'content-type': 'application/json' },
+                    timeout: 10000
+                });
+                results.push({ gateway: 'shoppepay', paid: Boolean(r.data?.success && r.data?.paid) });
+            } catch (e) {
+                results.push({ gateway: 'shoppepay', paid: false, error: e.message });
+            }
+        }
+
+        // 2. GoPay gateway
+        const gopayUrl = process.env.GOPAY_GATEWAY_URL || 'http://localhost:3002';
+        const gopayKey = process.env.GOPAY_GATEWAY_API_KEY;
+        if (gopayKey) {
+            try {
+                const r = await axios.get(`${gopayUrl}/check-payment`, {
+                    params: {
+                        amount: nominal,
+                        trx_id: gopayTrxId || trxId,
+                        api_key: gopayKey,
+                        start_time: startTime
+                    },
+                    timeout: 10000
+                });
+                results.push({ gateway: 'gopay', paid: Boolean(r.data?.success && r.data?.paid) });
+            } catch (e) {
+                results.push({ gateway: 'gopay', paid: false, error: e.message });
+            }
+        }
+    }
+
+    return { results, verified: results.some(r => r.paid) };
+}
+
 router.post(['/gopay/webhook', '/payment/callback', '/callback/gopay', '/callback/qris'], async (req, res) => {
     try {
         console.log('[Payment Webhook Callback Received]', JSON.stringify(req.body));
@@ -740,38 +796,66 @@ router.post(['/gopay/webhook', '/payment/callback', '/callback/gopay', '/callbac
         }
 
         let handled = false;
+        let pendingRecord = null;
+        let pendingType = null;
 
         // 1. Match Topup by ID
         if (trxId && trxId.startsWith('TU-')) {
             const topUp = await dbGet("SELECT * FROM topups WHERE id = ? AND status = 'pending'", [trxId]);
             if (topUp) {
-                await completeTopup(topUp.id, gopayTrxId);
-                handled = true;
+                pendingRecord = topUp;
+                pendingType = 'topup';
             }
         }
 
         // 2. Match Direct Order Transaction by ID
-        if (!handled && trxId && trxId.startsWith('trx_')) {
+        if (!pendingRecord && trxId && trxId.startsWith('trx_')) {
             const trx = await dbGet("SELECT * FROM transactions WHERE id = ? AND status = 'pending_payment'", [trxId]);
             if (trx) {
-                await fulfillPaidTransaction(trx.id, gopayTrxId);
-                handled = true;
+                pendingRecord = trx;
+                pendingType = 'order';
             }
         }
 
         // 3. Match by exact nominal if ID not explicit
-        if (!handled && amount) {
+        if (!pendingRecord && amount) {
             const topUp = await dbGet("SELECT * FROM topups WHERE status = 'pending' AND (uniqueAmount = ? OR baseAmount = ?) ORDER BY createdAt DESC LIMIT 1", [amount, amount]);
             if (topUp) {
-                await completeTopup(topUp.id, gopayTrxId);
-                handled = true;
+                pendingRecord = topUp;
+                pendingType = 'topup';
             } else {
                 const trx = await dbGet("SELECT * FROM transactions WHERE status = 'pending_payment' AND (uniqueAmount = ? OR platformFee = ?) ORDER BY createdAt DESC LIMIT 1", [amount, amount]);
                 if (trx) {
-                    await fulfillPaidTransaction(trx.id, gopayTrxId);
-                    handled = true;
+                    pendingRecord = trx;
+                    pendingType = 'order';
                 }
             }
+        }
+
+        // Wajib: buktikan "PAID" ke gateway sebelum saldo ditambah/dipesanan diproses.
+        if (pendingRecord) {
+            const recordAmount = pendingType === 'topup'
+                ? Number(pendingRecord.uniqueAmount || pendingRecord.baseAmount || 0)
+                : Number(pendingRecord.platformFee || pendingRecord.originalPrice || 0);
+
+            const verification = await verifyPaymentWithGateway({
+                amount: recordAmount,
+                startTime: pendingRecord.createdAt,
+                gopayTrxId,
+                trxId: pendingRecord.id
+            });
+
+            if (!verification.verified) {
+                console.warn(`[Payment Webhook DITOLAK] ${pendingRecord.id} (${pendingType}): status PAID dari pemanggil tidak terbukti di gateway. Saldo tidak diubah. Hasil cek: ${JSON.stringify(verification.results)}`);
+                return res.status(200).json({ status: true, message: 'Webhook diterima, pembayaran belum terverifikasi di gateway.' });
+            }
+
+            if (pendingType === 'topup') {
+                await completeTopup(pendingRecord.id, gopayTrxId);
+            } else {
+                await fulfillPaidTransaction(pendingRecord.id, gopayTrxId);
+            }
+            handled = true;
         }
 
         if (handled) {
