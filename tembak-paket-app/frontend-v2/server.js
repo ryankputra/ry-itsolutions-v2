@@ -546,6 +546,18 @@ async function handleDeploy(req, res) {
 app.prepare().then(() => {
   const server = createServer(async (req, res) => {
     try {
+      // Paksa HTTPS: Cloudflare masih meneruskan kunjungan http:// apa adanya ke origin
+      // (setelan "Always Use HTTPS" belum aktif), sedangkan HSTS baru berlaku setelah
+      // pengunjung pernah membuka https. Tanpa ini password login bisa terkirim polos.
+      const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+      if (forwardedProto === 'http') {
+        const fwdHost = req.headers['x-forwarded-host'] || req.headers.host;
+        if (fwdHost && !/^(localhost|127\.0\.0\.1|\[::1\]|192\.168\.)/i.test(fwdHost)) {
+          res.statusCode = req.method === 'GET' || req.method === 'HEAD' ? 301 : 308;
+          res.setHeader('Location', `https://${fwdHost}${req.url}`);
+          return res.end();
+        }
+      }
       const parsedUrl = parse(req.url, true);
       if (parsedUrl.pathname.startsWith(IG_TESTI_PREFIX) && (req.method === 'GET' || req.method === 'HEAD')) {
         return serveIgTesti(req, res, parsedUrl.pathname);
