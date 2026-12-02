@@ -206,6 +206,19 @@ initializeDatabase();
 // 6. Mount Realtime SSE Stream Endpoint
 app.get('/api/stream', handleSseStream);
 
+// 6b. Public liveness endpoint (tanpa auth & tanpa DB) untuk monitoring eksternal.
+// GET /healthz atau /api/healthz -> 200 {"status":"ok",...}
+app.get(['/healthz', '/api/healthz'], (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({
+        status: 'ok',
+        service: 'ry-itsolutions-api',
+        uptime: Math.round(process.uptime()),
+        commit: process.env.GIT_COMMIT || process.env.COMMIT_SHA || null,
+        time: new Date().toISOString()
+    });
+});
+
 // 7. Mount CeirGO Module
 setDependencies({ dbGet, dbAll, dbRun, isAuthenticated, isAdmin, CEIRGO_API_KEY, CEIRGO_BASE_URL });
 initCeirgoRoutes();

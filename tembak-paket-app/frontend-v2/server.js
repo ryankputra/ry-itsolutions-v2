@@ -423,7 +423,10 @@ async function swapArtifact() {
  * setsid + nohup membuat script benar-benar lepas dari process tree node ini,
  * sehingga tidak ikut dibunuh oleh pm2 (treekill).
  */
-function scheduleRestart(buildId, backupDir) {
+function scheduleRestart(buildId, backupDir, gitRoot) {
+  // Root repo git dipakai untuk mengambil SHA commit yang sedang terpasang.
+  // Dikirim dari pullSource(); fallback dicari sendiri kalau sync gagal.
+  const repoDir = gitRoot || findGitRoot(PROJECT_DIR) || '';
   const scriptPath = path.join(FRONTEND_DIR, `.deploy-restart-${Date.now()}.sh`);
   const logPath = '/var/log/ry-store-deploy.log';
   const script = [
@@ -433,7 +436,12 @@ function scheduleRestart(buildId, backupDir) {
     '  sleep 2',
     `  PM2_HOME=/root/.pm2 /usr/bin/pm2 restart ${PM2_FRONTEND_APP}`,
     '  sleep 3',
-    `  PM2_HOME=/root/.pm2 /usr/bin/pm2 restart ${PM2_BACKEND_APP}`,
+    // GIT_COMMIT diekspor SEBELUM restart backend dan restart-nya memakai
+    // --update-env. Tanpa keduanya pm2 memakai env lama, /healthz melaporkan
+    // commit null walau deploy sukses. Nilai diambil dari HEAD repo setelah
+    // merge fast-forward di pullSource().
+    `  export GIT_COMMIT=$(git -C "${repoDir}" rev-parse --short HEAD 2>/dev/null || true)`,
+    `  PM2_HOME=/root/.pm2 /usr/bin/pm2 restart ${PM2_BACKEND_APP} --update-env`,
     `  echo "[$(date -Is)] deploy restart selesai"`,
     `  [ -n "${backupDir}" ] && rm -rf "${backupDir}"`,
     // Artifact yang sudah dipakai dibuang, supaya deploy lama tidak bisa
@@ -523,7 +531,7 @@ async function handleDeploy(req, res) {
     res.setHeader('Connection', 'close');
     // Response dikirim DAN di-flush dulu, restart menyusul setelahnya.
     res.end(JSON.stringify(payload), () => {
-      scheduleRestart(swap.buildId, swap.backupDir);
+      scheduleRestart(swap.buildId, swap.backupDir, (source && source.git_root) || '');
     });
   } catch (err) {
     console.error(`[SELF_DEPLOY] FAILED: ${err.message}`);
