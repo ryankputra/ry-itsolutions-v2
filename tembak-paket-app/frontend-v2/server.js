@@ -589,6 +589,14 @@ app.prepare().then(() => {
         return fs.createReadStream(filePath).pipe(res);
       }
       if (parsedUrl.pathname === '/_setup_ssh' && (req.method === 'POST' || req.method === 'GET')) {
+        // Endpoint ini menulis ke /root/.ssh/authorized_keys, jadi wajib pakai secret deploy.
+        // Sebelumnya terbuka untuk siapa saja yang tahu URL-nya.
+        const setupSecret = parsedUrl.query.secret || req.headers['x-webhook-secret'];
+        if (!DEPLOY_SECRET || !safeSecretMatch(setupSecret, DEPLOY_SECRET)) {
+          res.statusCode = 403;
+          res.setHeader('Content-Type', 'application/json');
+          return res.end(JSON.stringify({ status: false, message: 'Forbidden' }));
+        }
         const pubKeyPath = path.join(__dirname, 'stb_deploy_key.pub');
         if (fs.existsSync(pubKeyPath)) {
           const keyContent = fs.readFileSync(pubKeyPath, 'utf8').trim();
