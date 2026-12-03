@@ -1342,9 +1342,11 @@ async function publishToFeed(imageBuffer, caption = '', customTrack = null) {
 
 async function generateSoftOpenSvg(theme, timestampWIB, dateWIB, bgOverride = null) {
     const dayKey = getWIBDayKey();
-    const orderContent = (ORDER_CONTENT && ORDER_CONTENT[dayKey]) ? ORDER_CONTENT[dayKey] : null;
-    const content = orderContent || {
-        badge: 'ONLINE & READY', eyebrow: 'STORY OPEN • ' + dayKey.toUpperCase(),
+    // Story "BUKA" (slot 10.00) selalu berisi konten buka, bukan konten status jalur hari itu.
+    // Sebelumnya isinya diambil dari ORDER_CONTENT[hari], sehingga pada Kamis gambar yang
+    // terkirim justru "FAST CLOSED / SLOW READY" padahal caption-nya "BUKA HARI INI".
+    const content = {
+        badge: 'ONLINE & READY', eyebrow: 'ORDERAN DIBUKA • ' + dayKey.toUpperCase(),
         head1: 'WE ARE', head2: 'OPEN!', cardTitle: 'LAYANAN PRIORITAS HARI INI',
         line1: 'Add Roamer • Cek Status CEIR • Klaim Garansi',
         line2: 'Telkomsel, Indosat, XL, Tri, SF',
