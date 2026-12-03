@@ -4,6 +4,8 @@ database/
 *.log
 .env
 .env.*
+# Contoh env tanpa nilai boleh masuk repo (nilai asli tetap di .env lokal)
+!.env.example
 dist/
 build/
 .output/

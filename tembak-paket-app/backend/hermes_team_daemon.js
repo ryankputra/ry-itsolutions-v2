@@ -6,16 +6,22 @@ const https = require('https');
 const groupChatId = '-1003970927785';
 
 const bots = {
-  budi: '8939470403:AAG1oDuJEnq8clBJvGhHeyFkqA58BZJNGvE',
-  dhani: '8240998449:AAGu2QBY1LPXt6tWDZ7Fv8DUWikh7OxBlnE',
-  eko: '8891040017:AAHse9r1GZFgaswKsjwca8BGnfSTL5fo9vI',
-  rina: '8743231492:AAGl73u_YttssxFRkcnXyMoAlR2C058himg',
-  riko: '8883320815:AAFjkc8stNoKfXMXMkf8g_hEeZjU9dtBWaQ',
-  siti: '8790521044:AAHHUFx4e15UbPH1om6qZUPFg8wlwgFPKeQ',
-  irfan: '8386486716:AAG6Vp0IMXbRPqkz05GIuVY6iFxgL2ACG2Q',
-  doni: '8502485243:AAFpnCBFErtpNoN4HXI2jR9ar-lNikP7QN4',
-  fikri: '7907116807:AAHnoBMcbxrGIubHHIOrjO7L9DjIalB6iRw'
+  budi: process.env.TELEGRAM_TOKEN_BUDI || '',
+  dhani: process.env.TELEGRAM_TOKEN_DHANI || '',
+  eko: process.env.TELEGRAM_TOKEN_EKO || '',
+  rina: process.env.TELEGRAM_TOKEN_RINA || '',
+  riko: process.env.TELEGRAM_TOKEN_RIKO || '',
+  siti: process.env.TELEGRAM_TOKEN_SITI || '',
+  irfan: process.env.TELEGRAM_TOKEN_IRFAN || '',
+  doni: process.env.TELEGRAM_TOKEN_DONI || '',
+  fikri: process.env.TELEGRAM_TOKEN_FIKRI || ''
 };
+
+const missingTokens = Object.entries(bots).filter(([, v]) => !v).map(([k]) => k);
+if (missingTokens.length) {
+  console.error(`[FATAL] Token Telegram belum diset: ${missingTokens.join(', ')} (env TELEGRAM_TOKEN_<NAMA>)`);
+  process.exit(1);
+}
 
 const BOTS_MAP = {
   BUDI: { name: 'BudiProjectManager_bot', role: 'Budi (Project Manager)', token: bots.budi },
