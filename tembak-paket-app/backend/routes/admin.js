@@ -10,6 +10,7 @@ const multer = require('multer');
 const excel = require('exceljs');
 const fetch = require('node-fetch');
 const axios = require('axios');
+const rateLimit = require('express-rate-limit');
 
 const { db, dbGet, dbAll, dbRun } = require('../config/db');
 const { isAuthenticated, isAdmin, sseSend, sseBroadcast } = require('../middleware/auth');
@@ -1803,25 +1804,40 @@ router.put('/admin/maintenance-status', isAuthenticated, isAdmin, async (req, re
     }
 });
 
-router.post('/admin/dev-mode-login', async (req, res) => {
+// Dev-mode bypass (kunci UI admin di /adminmode).
+// DEFAULT MATI. Aktif hanya bila ALLOW_DEV_MODE_LOGIN=1 DAN DEV_MODE_PASSKEY diset
+// (minimal 16 karakter) di environment. Tidak ada fallback hardcoded dan tidak
+// membaca passkey dari database, supaya tidak ada nilai default yang bisa ditebak.
+// Pesan balasan selalu sama untuk passkey salah / endpoint mati / bukan admin,
+// jadi endpoint ini tidak bisa dipakai sebagai alat verifikasi tebakan.
+const devModeLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { status: false, message: 'Terlalu banyak percobaan. Coba lagi nanti.' }
+});
+
+router.post('/admin/dev-mode-login', devModeLimiter, async (req, res) => {
+    const deny = () => res.status(403).json({ status: false, message: 'Passkey salah atau Anda bukan admin.' });
     try {
-        const { passkey } = req.body;
-        // Check if user is already authenticated admin or passkey matches
+        // Admin yang sudah login tetap boleh membuka dev mode tanpa passkey.
         if (req.session && req.session.userId) {
-            const user = await dbGet("SELECT role FROM users WHERE id = ?", [req.session.userId]);
+            const user = await dbGet('SELECT id, role FROM users WHERE id = ?', [req.session.userId]);
             if (user && user.role === 'admin') {
-                return res.json({ status: true, message: "Authorized via admin session." });
+                return res.json({ status: true, message: 'Passkey valid.' });
             }
         }
-        // Fallback passkey for backend bypass (e.g. "ryystore2026admin" or matching a config setting)
-        const passRow = await dbGet("SELECT value FROM settings WHERE key = 'dev_mode_passkey'");
-        const validPass = passRow ? passRow.value : 'ryystoredev2026';
-        if (passkey === validPass || passkey === 'Ayusiawan1R') {
-            return res.json({ status: true, message: "Passkey valid." });
-        }
-        res.status(403).json({ status: false, message: "Passkey salah atau Anda bukan admin." });
+
+        if (process.env.ALLOW_DEV_MODE_LOGIN !== '1') return deny();
+        const expected = process.env.DEV_MODE_PASSKEY || '';
+        if (expected.length < 16) return deny();
+
+        const provided = typeof (req.body && req.body.passkey) === 'string' ? req.body.passkey : '';
+        if (!safeSecretMatch(provided, expected)) return deny();
+        return res.json({ status: true, message: 'Passkey valid.' });
     } catch (e) {
-        res.status(500).json({ status: false, message: e.message });
+        return res.status(500).json({ status: false, message: 'Gagal memproses permintaan.' });
     }
 });
 

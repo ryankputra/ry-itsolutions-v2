@@ -2,14 +2,58 @@
 # Hermes Telegram Task Bridge
 # Polls owner-tasks.json from STB server every 30 seconds
 # Executes pending tasks via Hermes Agent on laptop
+#
+# --- KREDENSIAL TIDAK DISIMPAN DI FILE INI ---
+# Pilih salah satu sumber, lalu export sebelum menjalankan script:
+#   1) SSH key (disarankan):
+#        export STB_HOST=192.168.0.203 STB_USER=root STB_SSH_KEY="$HOME/.ssh/id_stb"
+#   2) Password (butuh sshpass):
+#        export STB_HOST=192.168.0.203 STB_USER=root STB_PASS='...'
+#   3) File env di luar repo, mis. ~/.stb-bridge.env (chmod 600) berisi baris di atas.
+#      Path lain bisa dipakai lewat STB_BRIDGE_ENV.
+ENV_FILE="${STB_BRIDGE_ENV:-$HOME/.stb-bridge.env}"
+if [ -f "$ENV_FILE" ]; then
+    # shellcheck disable=SC1090
+    . "$ENV_FILE"
+fi
+
+: "${STB_HOST:?STB_HOST belum diset (contoh: export STB_HOST=192.168.0.203)}"
+STB_USER="${STB_USER:-root}"
+STB_TARGET="${STB_USER}@${STB_HOST}"
+
+SSH_OPTS=(-o StrictHostKeyChecking=no -o ConnectTimeout=10)
+if [ -n "${STB_SSH_KEY:-}" ]; then
+    [ -r "$STB_SSH_KEY" ] || { echo "STB_SSH_KEY tidak bisa dibaca: $STB_SSH_KEY" >&2; exit 1; }
+    SSH_OPTS+=(-i "$STB_SSH_KEY")
+elif [ -n "${STB_PASS:-}" ]; then
+    command -v sshpass >/dev/null 2>&1 || { echo "sshpass tidak terpasang; pakai STB_SSH_KEY" >&2; exit 1; }
+else
+    echo "Butuh STB_SSH_KEY (disarankan) atau STB_PASS; lihat komentar kredensial di atas." >&2
+    exit 1
+fi
+
+# Pembungkus: memakai password hanya kalau STB_PASS diisi, selain itu SSH key/agent.
+stb_scp() { # stb_scp <remote_path> <local_path>
+    if [ -n "${STB_PASS:-}" ]; then
+        sshpass -p "$STB_PASS" scp "${SSH_OPTS[@]}" "$STB_TARGET:$1" "$2"
+    else
+        scp "${SSH_OPTS[@]}" "$STB_TARGET:$1" "$2"
+    fi
+}
+stb_ssh() { # stb_ssh <remote_command>
+    if [ -n "${STB_PASS:-}" ]; then
+        sshpass -p "$STB_PASS" ssh "${SSH_OPTS[@]}" "$STB_TARGET" "$1"
+    else
+        ssh "${SSH_OPTS[@]}" "$STB_TARGET" "$1"
+    fi
+}
 
 QUEUE_LOCAL="/Users/ryankptr/tembak-paket-app/tembak-paket-app/backend/owner-tasks-local.json"
-STB_HOST="root@192.168.0.203"
 STB_QUEUE="/www/wwwroot/ry-itsolutions/tembak-paket-app/backend/owner-tasks.json"
 
 while true; do
   # Pull queue from STB
-  sshpass -p 'Ayusiawan1R' scp -o StrictHostKeyChecking=no -o ConnectTimeout=10 "$STB_HOST:$STB_QUEUE" "$QUEUE_LOCAL" 2>/dev/null
+  stb_scp "$STB_QUEUE" "$QUEUE_LOCAL" 2>/dev/null
   
   if [ -f "$QUEUE_LOCAL" ]; then
     # Check for pending tasks
@@ -32,7 +76,7 @@ except:
       echo "[$(date)] Processing task $TASK_ID from $SENDER: $COMMAND"
       
       # Mark as processing on STB
-      sshpass -p 'Ayusiawan1R' ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 "$STB_HOST" "
+      stb_ssh "
         python3 -c \"
 import json
 tasks = json.load(open('$STB_QUEUE'))
