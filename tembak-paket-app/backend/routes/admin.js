@@ -2240,7 +2240,13 @@ router.post(['/admin/story/trigger-test', '/story/trigger-test'], (req, res, nex
             `<text x="540" y="1000" font-family="Arial, sans-serif" font-size="54" fill="#94A3B8" text-anchor="middle">${jam} WIB</text>` +
             `<text x="540" y="1120" font-family="Arial, sans-serif" font-size="44" fill="#60A5FA" text-anchor="middle">abaikan / uji jangkauan</text>` +
             `</svg>`;
-        const buffer = await sharp(Buffer.from(svg)).jpeg({ quality: 90 }).toBuffer();
+        const imageFile = typeof req.body?.imageFile === 'string' ? req.body.imageFile : '';
+        let buffer;
+        if (imageFile && /^\/tmp\/[\w.\-]+$/.test(imageFile) && require('fs').existsSync(imageFile)) {
+            buffer = require('fs').readFileSync(imageFile);
+        } else {
+            buffer = await sharp(Buffer.from(svg)).jpeg({ quality: 90 }).toBuffer();
+        }
         const { publishWhatsAppStory } = require('../services/waBot');
         const caption = typeof req.body?.caption === 'string' ? req.body.caption : 'TES STATUS — abaikan';
         const result = await publishWhatsAppStory(buffer, caption, false, null, { audienceJidList: jids });
