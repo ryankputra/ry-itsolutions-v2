@@ -3337,11 +3337,13 @@ async function buildStoryAudienceJids(adminMentions = []) {
     // pertama yang terbukti sampai ke HP admin. Kalau admin di urutan akhir, story tidak muncul
     // di HP admin meski server mencatat berhasil.
     const adminSet = new Set(adminMentions);
-    const orderedList = [
-        ...adminMentions.filter(j => validSet.has(j)),
-        ...Array.from(validSet).filter(j => !adminSet.has(j))
-    ];
-    return { list: orderedList, candidates: candidates.length };
+    const adminJids = adminMentions.filter(j => validSet.has(j));
+    // Admin dikirim TERPISAH (satu status khusus, daftar 2 nomor). Percobaan hari ini:
+    // status yang dikirim berantai (6 bagian) tidak pernah sampai ke HP admin, sedangkan
+    // status sekali-jalan ke 2 nomor admin selalu tampil. Jadi admin tidak lagi ikut
+    // daftar besar; dia dapat kiriman sendiri di bagian paling akhir.
+    const orderedList = Array.from(validSet).filter(j => !adminSet.has(j));
+    return { list: orderedList, admins: adminJids, candidates: candidates.length };
 }
 
 /**
@@ -3373,7 +3375,7 @@ async function publishWhatsAppStory(mediaBuffer, caption = "", isVideoExplicit =
             ? { list: overrideAudience, candidates: overrideAudience.length }
             : await buildStoryAudienceJids(adminMentions);
         const audienceJidList = audience.list;
-        if (audienceJidList.length === 0) {
+        if (audienceJidList.length === 0 && (audience.admins || []).length === 0) {
             throw new Error("Daftar penerima story kosong (tidak ada nomor valid).");
         }
 
@@ -3455,6 +3457,35 @@ async function publishWhatsAppStory(mediaBuffer, caption = "", isVideoExplicit =
                 `[WABot Story] Bagian ${ci + 1}/${chunks.length}: ${chunks[ci].length} nomor → ${partResult?.key?.id || 'TANPA ID'}`,
                 partResult?.key?.id ? "info" : "error"
             );
+        }
+
+        // Kiriman khusus admin, dikirim PALING AKHIR dan sekali jalan (daftar 2 nomor).
+        // Ini satu-satunya bentuk kiriman yang terbukti selalu tampil di HP admin.
+        const adminJids = Array.isArray(audience?.admins) ? audience.admins : [];
+        if (adminJids.length > 0) {
+            await new Promise(r => setTimeout(r, 5000));
+            try {
+                const adminResult = await Promise.race([
+                    sock.sendMessage("status@broadcast", messagePayload, { statusJidList: adminJids }),
+                    new Promise((_, reject) => setTimeout(
+                        () => reject(new Error('kirim status admin melebihi 90 detik')),
+                        90000
+                    ))
+                ]);
+                if (adminResult?.key?.id) {
+                    sentIds.push(adminResult.key.id);
+                    botSentMsgIds.add(adminResult.key.id);
+                    try {
+                        await dbRun(
+                            "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                            [`wa_story_sent_${adminResult.key.id}`, JSON.stringify({ at: new Date().toISOString(), recipients: adminJids.length, part: 'admin' })]
+                        );
+                    } catch (e) {}
+                }
+                logWABot(`[WABot Story] Bagian admin: ${adminJids.length} nomor → ${adminResult?.key?.id || 'TANPA ID'}`, adminResult?.key?.id ? "info" : "error");
+            } catch (adminErr) {
+                logWABot(`[WABot Story] ❌ Bagian admin gagal: ${adminErr.message}`, "error");
+            }
         }
         const audienceMode = 'explicit_list_chunked';
 
