@@ -1424,6 +1424,12 @@ async function publishOpenStory(options = {}) {
         }
     }
 
+    // Opsi untuk hanya mengirim Story 1 (dipakai saat kirim ulang / diagnosa)
+    if (options.openOnly) {
+        results.disclaimerStory.skipped = true;
+        return results;
+    }
+
     // Jeda 2 detik sebelum mempublikasikan Story 2 (Disclaimer)
     await new Promise(r => setTimeout(r, 2000));
 

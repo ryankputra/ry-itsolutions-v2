@@ -2267,7 +2267,7 @@ router.post(['/admin/story/trigger-open', '/story/trigger-open'], (req, res, nex
 }, async (req, res) => {
     try {
         const { publishOpenStory } = require('../services/igDirectService');
-        const result = await publishOpenStory({ imageOnly: req.body?.imageOnly === true });
+        const result = await publishOpenStory({ imageOnly: req.body?.imageOnly === true, openOnly: req.body?.openOnly === true });
         return res.json({ status: true, message: 'Story BUKA dipublikasikan ulang', result });
     } catch (err) {
         return res.status(500).json({ status: false, message: err.message });

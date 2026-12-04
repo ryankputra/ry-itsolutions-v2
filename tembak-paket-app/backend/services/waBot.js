@@ -3333,7 +3333,15 @@ async function buildStoryAudienceJids(adminMentions = []) {
     }
 
     adminMentions.forEach(jid => validSet.add(jid));
-    return { list: Array.from(validSet), candidates: candidates.length };
+    // Admin WAJIB di urutan pertama: penerima dipecah per kelompok 60 nomor, dan hanya kelompok
+    // pertama yang terbukti sampai ke HP admin. Kalau admin di urutan akhir, story tidak muncul
+    // di HP admin meski server mencatat berhasil.
+    const adminSet = new Set(adminMentions);
+    const orderedList = [
+        ...adminMentions.filter(j => validSet.has(j)),
+        ...Array.from(validSet).filter(j => !adminSet.has(j))
+    ];
+    return { list: orderedList, candidates: candidates.length };
 }
 
 /**
