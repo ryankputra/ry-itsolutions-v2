@@ -3423,9 +3423,16 @@ async function publishWhatsAppStory(mediaBuffer, caption = "", isVideoExplicit =
             let partResult = null;
             for (let attempt = 1; attempt <= 2 && !partResult?.key?.id; attempt++) {
                 try {
-                    partResult = await sock.sendMessage("status@broadcast", messagePayload, {
-                        statusJidList: chunks[ci]
-                    });
+                    // Batas waktu: kalau socket WhatsApp menggantung, jangan blokir seluruh story.
+                    partResult = await Promise.race([
+                        sock.sendMessage("status@broadcast", messagePayload, {
+                            statusJidList: chunks[ci]
+                        }),
+                        new Promise((_, reject) => setTimeout(
+                            () => reject(new Error('kirim status melebihi 90 detik')),
+                            90000
+                        ))
+                    ]);
                 } catch (chunkErr) {
                     logWABot(`[WABot Story] ❌ Bagian ${ci + 1}/${chunks.length} percobaan ${attempt} gagal: ${chunkErr.message}`, "error");
                     if (attempt < 2) {
