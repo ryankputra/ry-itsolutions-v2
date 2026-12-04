@@ -2211,6 +2211,24 @@ router.post(['/admin/baileys/test', '/admin/wabot/test', '/admin/whatsapp/test']
     }
 });
 
+router.post(['/admin/story/trigger-open', '/story/trigger-open'], (req, res, next) => {
+    const providedKey = req.headers['x-internal-key'];
+    const socketAddr = req.socket?.remoteAddress || req.connection?.remoteAddress || "";
+    const isLocalhost = socketAddr === '127.0.0.1' || socketAddr === '::1' || socketAddr === '::ffff:127.0.0.1';
+    if (safeSecretMatch(providedKey, INTERNAL_API_KEY) || isLocalhost) {
+        return next();
+    }
+    return isAuthenticated(req, res, () => isAdmin(req, res, next));
+}, async (req, res) => {
+    try {
+        const { publishOpenStory } = require('../services/igDirectService');
+        const result = await publishOpenStory();
+        return res.json({ status: true, message: 'Story BUKA dipublikasikan ulang', result });
+    } catch (err) {
+        return res.status(500).json({ status: false, message: err.message });
+    }
+});
+
 router.post(['/admin/story/trigger-update', '/story/trigger-update'], (req, res, next) => {
     const providedKey = req.headers['x-internal-key'];
     const socketAddr = req.socket?.remoteAddress || req.connection?.remoteAddress || "";
