@@ -1413,7 +1413,7 @@ async function publishOpenStory(options = {}) {
                     `🌐 https://ry-itsolutionts.web.id`;
                 // BUG A(d): WA merender medianya sendiri — JANGAN pinjam dari hasil Instagram
                 // BUG A(c): generateStoryVideo() bisa null → label media jujur, jangan klaim "video bermusik" kalau foto
-                const videoData1 = await generateStoryVideo(openBuffer, openTrack);
+                const videoData1 = options.imageOnly ? null : await generateStoryVideo(openBuffer, openTrack);
                 const mediaToSend1 = videoData1?.videoBuffer || openBuffer;
                 const isVid1 = Boolean(videoData1?.videoBuffer);
                 results.openStory.whatsapp = await publishWhatsAppStory(mediaToSend1, captionStory1, isVid1);
@@ -1446,7 +1446,7 @@ async function publishOpenStory(options = {}) {
                     `🌐 https://ry-itsolutionts.web.id`;
                 // BUG A(d): WA merender medianya sendiri — JANGAN pinjam dari hasil Instagram
                 // BUG A(c): generateStoryVideo() bisa null → label media jujur, jangan klaim "video bermusik" kalau foto
-                const videoData2 = await generateStoryVideo(disclaimerBuffer, disclaimerTrack);
+                const videoData2 = options.imageOnly ? null : await generateStoryVideo(disclaimerBuffer, disclaimerTrack);
                 const mediaToSend2 = videoData2?.videoBuffer || disclaimerBuffer;
                 const isVid2 = Boolean(videoData2?.videoBuffer);
                 results.disclaimerStory.whatsapp = await publishWhatsAppStory(mediaToSend2, captionStory2, isVid2);
