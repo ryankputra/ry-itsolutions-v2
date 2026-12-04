@@ -3413,12 +3413,17 @@ async function publishWhatsAppStory(mediaBuffer, caption = "", isVideoExplicit =
                 await new Promise(r => setTimeout(r, 8000));
             }
             let partResult = null;
-            try {
-                partResult = await sock.sendMessage("status@broadcast", messagePayload, {
-                    statusJidList: chunks[ci]
-                });
-            } catch (chunkErr) {
-                logWABot(`[WABot Story] ❌ Bagian ${ci + 1}/${chunks.length} gagal: ${chunkErr.message}`, "error");
+            for (let attempt = 1; attempt <= 2 && !partResult?.key?.id; attempt++) {
+                try {
+                    partResult = await sock.sendMessage("status@broadcast", messagePayload, {
+                        statusJidList: chunks[ci]
+                    });
+                } catch (chunkErr) {
+                    logWABot(`[WABot Story] ❌ Bagian ${ci + 1}/${chunks.length} percobaan ${attempt} gagal: ${chunkErr.message}`, "error");
+                    if (attempt < 2) {
+                        await new Promise(r => setTimeout(r, 5000));
+                    }
+                }
             }
             if (partResult?.key?.id) {
                 sentIds.push(partResult.key.id);

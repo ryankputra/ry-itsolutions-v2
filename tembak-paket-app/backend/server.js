@@ -521,5 +521,17 @@ const gracefulShutdown = async (signal) => {
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
+// Jaring pengaman: satu kegagalan library (mis. error sesi/kripto Baileys untuk satu nomor
+// penerima) tidak boleh mematikan seluruh backend. Dulu proses mati di tengah pengiriman status
+// sehingga sebagian penerima tidak pernah menerima story.
+process.on('unhandledRejection', (reason) => {
+    const msg = reason && reason.message ? reason.message : String(reason);
+    console.error('[Process] unhandledRejection ditahan:', msg);
+});
+process.on('uncaughtException', (err) => {
+    const msg = err && err.message ? err.message : String(err);
+    console.error('[Process] uncaughtException ditahan:', msg);
+});
+
 module.exports = app;
 
