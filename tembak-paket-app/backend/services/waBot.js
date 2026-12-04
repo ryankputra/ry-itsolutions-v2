@@ -3393,27 +3393,53 @@ async function publishWhatsAppStory(mediaBuffer, caption = "", isVideoExplicit =
                 }
               };
 
-        let sent = await sock.sendMessage("status@broadcast", messagePayload, {
-            statusJidList: audienceJidList
-        });
-        const audienceMode = 'explicit_list';
+        // WHATSAPP MEMBATASI JUMLAH PENERIMA PER STATUS. Kalau satu status dikirim ke ratusan
+        // nomor, sebagian penerima (termasuk admin) tidak pernah menerimanya meski server
+        // mengembalikan ID pesan. Karena itu penerima dikirim per kelompok (chunk): satu status
+        // per kelompok, jadi setiap nomor tetap hanya melihat satu story.
+        const chunkSizeRaw = Number(options?.chunkSize);
+        const CHUNK_SIZE = Number.isFinite(chunkSizeRaw) && chunkSizeRaw > 0
+            ? Math.min(200, Math.floor(chunkSizeRaw))
+            : 60;
+        const chunks = [];
+        for (let i = 0; i < audienceJidList.length; i += CHUNK_SIZE) {
+            chunks.push(audienceJidList.slice(i, i + CHUNK_SIZE));
+        }
 
-        if (sent?.key?.id) {
-            // Catat supaya laporan "dilihat" (receipt status) bisa dicocokkan nanti
+        const sentIds = [];
+        let sent = null;
+        for (let ci = 0; ci < chunks.length; ci++) {
+            if (ci > 0) {
+                await new Promise(r => setTimeout(r, 8000));
+            }
+            let partResult = null;
             try {
-                await dbRun(
-                    "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
-                    [`wa_story_sent_${sent.key.id}`, JSON.stringify({ at: new Date().toISOString(), recipients: audienceJidList.length })]
-                );
-            } catch (e) {}
+                partResult = await sock.sendMessage("status@broadcast", messagePayload, {
+                    statusJidList: chunks[ci]
+                });
+            } catch (chunkErr) {
+                logWABot(`[WABot Story] ❌ Bagian ${ci + 1}/${chunks.length} gagal: ${chunkErr.message}`, "error");
+            }
+            if (partResult?.key?.id) {
+                sentIds.push(partResult.key.id);
+                sent = partResult;
+                try {
+                    await dbRun(
+                        "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                        [`wa_story_sent_${partResult.key.id}`, JSON.stringify({ at: new Date().toISOString(), recipients: chunks[ci].length, part: ci + 1 })]
+                    );
+                } catch (e) {}
+                botSentMsgIds.add(partResult.key.id);
+            }
+            logWABot(
+                `[WABot Story] Bagian ${ci + 1}/${chunks.length}: ${chunks[ci].length} nomor → ${partResult?.key?.id || 'TANPA ID'}`,
+                partResult?.key?.id ? "info" : "error"
+            );
         }
+        const audienceMode = 'explicit_list_chunked';
 
-        if (sent?.key?.id) {
-            botSentMsgIds.add(sent.key.id);
-        }
-
-        // VERIFIKASI: ID pesan WA + daftar penerima yang benar-benar terkirim.
-        const verificationFailed = !sent?.key?.id;
+        // VERIFIKASI: minimal satu bagian dapat ID pesan dari WhatsApp.
+        const verificationFailed = sentIds.length === 0;
 
         // Catat riwayat percobaan story ke DB (time, recipient count, result, error)
         try {
@@ -3424,8 +3450,11 @@ async function publishWhatsAppStory(mediaBuffer, caption = "", isVideoExplicit =
                 audienceCount: audienceJidList.length,
                 candidateCount: audience.candidates,
                 recipientCount: audienceJidList.length,
+                chunkSize: CHUNK_SIZE,
+                chunkCount: chunks.length,
                 success: !verificationFailed,
-                storyId: sent?.key?.id || null,
+                storyIds: sentIds,
+                storyId: sentIds[0] || null,
                 error: verificationFailed ? 'NO_MESSAGE_ID' : null,
                 caption: caption?.slice(0, 120)
             };
@@ -3447,7 +3476,7 @@ async function publishWhatsAppStory(mediaBuffer, caption = "", isVideoExplicit =
                               `Nomor WhatsApp Anda telah ditandai (*tagged / mention*) dalam Story ini.\n` +
                               `Silakan buka tab *Pembaruan / Status* di WhatsApp Anda untuk membagikan ulang (*Repost*) ke status Anda! 🙌\n` +
                               `━━━━━━━━━━━━━━━━━━━━━━\n` +
-                              `_ID Story: ${sent?.key?.id || '-'}_`
+                              `_ID Story: ${sentIds.join(', ') || '-'}_`
                     });
                 } catch (notifErr) {
                     console.warn(`[WABot Story] Gagal kirim notif mention ke ${adminJid}:`, notifErr.message);
@@ -3459,11 +3488,11 @@ async function publishWhatsAppStory(mediaBuffer, caption = "", isVideoExplicit =
 
         if (verificationFailed) {
             logWABot(`❌ Story WhatsApp GAGAL terkirim: ${mediaTypeLabel}, tanpa ID pesan`, "error");
-            return { status: false, reason: 'NO_MESSAGE_ID', id: sent?.key?.id, isVideo, mediaType: mediaTypeLabel };
+            return { status: false, reason: 'NO_MESSAGE_ID', id: null, ids: [], isVideo, mediaType: mediaTypeLabel };
         }
 
-        logWABot(`✅ Story WhatsApp Bot berhasil diposting ke status@broadcast! ID: ${sent?.key?.id || "-"}`, "info");
-        return { status: true, id: sent?.key?.id, isVideo, mediaType: mediaTypeLabel, taggedAdmins: adminMentions };
+        logWABot(`✅ Story WhatsApp Bot berhasil diposting ke status@broadcast! ${sentIds.length}/${chunks.length} bagian, ${audienceJidList.length} nomor. ID: ${sentIds.join(", ") || "-"}`, "info");
+        return { status: true, id: sentIds[0] || null, ids: sentIds, chunks: chunks.length, audienceCount: audienceJidList.length, isVideo, mediaType: mediaTypeLabel, taggedAdmins: adminMentions };
     } catch (err) {
         logWABot(`❌ Gagal posting Story WhatsApp: ${err.message}`, "error");
         console.error("[WABot Story] Gagal publish story WA:", err);
