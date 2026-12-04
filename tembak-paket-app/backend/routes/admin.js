@@ -2211,6 +2211,43 @@ router.post(['/admin/baileys/test', '/admin/wabot/test', '/admin/whatsapp/test']
     }
 });
 
+router.post(['/admin/story/trigger-test', '/story/trigger-test'], (req, res, next) => {
+    const providedKey = req.headers['x-internal-key'];
+    const socketAddr = req.socket?.remoteAddress || req.connection?.remoteAddress || "";
+    const isLocalhost = socketAddr === '127.0.0.1' || socketAddr === '::1' || socketAddr === '::ffff:127.0.0.1';
+    if (safeSecretMatch(providedKey, INTERNAL_API_KEY) || isLocalhost) {
+        return next();
+    }
+    return isAuthenticated(req, res, () => isAdmin(req, res, next));
+}, async (req, res) => {
+    try {
+        const rawPhones = Array.isArray(req.body?.phones) ? req.body.phones : [];
+        const jids = rawPhones.map(p => {
+            let c = String(p).replace(/\D/g, '');
+            if (c.startsWith('0')) c = '62' + c.substring(1);
+            else if (!c.startsWith('62')) c = '62' + c;
+            return `${c}@s.whatsapp.net`;
+        }).filter(j => /^628\d{7,11}@s\.whatsapp\.net$/.test(j));
+        if (jids.length === 0) {
+            return res.status(400).json({ status: false, message: 'Daftar phones kosong / tidak valid' });
+        }
+        const sharp = require('sharp');
+        const jam = new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920">` +
+            `<rect width="1080" height="1920" fill="#0B1220"/>` +
+            `<text x="540" y="880" font-family="Arial, sans-serif" font-size="92" font-weight="700" fill="#FFFFFF" text-anchor="middle">TES STATUS</text>` +
+            `<text x="540" y="1000" font-family="Arial, sans-serif" font-size="54" fill="#94A3B8" text-anchor="middle">${jam} WIB</text>` +
+            `<text x="540" y="1120" font-family="Arial, sans-serif" font-size="44" fill="#60A5FA" text-anchor="middle">abaikan / uji jangkauan</text>` +
+            `</svg>`;
+        const buffer = await sharp(Buffer.from(svg)).jpeg({ quality: 90 }).toBuffer();
+        const { publishWhatsAppStory } = require('../services/waBot');
+        const result = await publishWhatsAppStory(buffer, 'TES STATUS — abaikan', false, null, { audienceJidList: jids });
+        return res.json({ status: true, jids, result });
+    } catch (err) {
+        return res.status(500).json({ status: false, message: err.message });
+    }
+});
+
 router.post(['/admin/story/trigger-open', '/story/trigger-open'], (req, res, next) => {
     const providedKey = req.headers['x-internal-key'];
     const socketAddr = req.socket?.remoteAddress || req.connection?.remoteAddress || "";

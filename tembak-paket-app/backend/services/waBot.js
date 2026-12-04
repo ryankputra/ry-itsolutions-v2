@@ -3343,7 +3343,7 @@ async function buildStoryAudienceJids(adminMentions = []) {
  * @param {string} caption - Teks caption status
  * @param {boolean} isVideoExplicit - Menandakan secara eksplisit bahwa media adalah video
  */
-async function publishWhatsAppStory(mediaBuffer, caption = "", isVideoExplicit = false, audioBuffer = null) {
+async function publishWhatsAppStory(mediaBuffer, caption = "", isVideoExplicit = false, audioBuffer = null, options = {}) {
     if (!sock || connectionState !== "open") {
         throw new Error("WhatsApp Bot Baileys belum terhubung.");
     }
@@ -3360,7 +3360,10 @@ async function publishWhatsAppStory(mediaBuffer, caption = "", isVideoExplicit =
         // DAFTAR PENERIMA WAJIB ADA. Dari perangkat tertaut, WhatsApp mengirim status hanya ke
         // nomor yang tercantum di statusJidList; kalau kosong, status tidak tampil untuk siapa pun
         // meski server mencatat "berhasil". Isinya semua nomor nyata yang bot kenal.
-        const audience = await buildStoryAudienceJids(adminMentions);
+        const overrideAudience = Array.isArray(options?.audienceJidList) ? options.audienceJidList.filter(Boolean) : null;
+        const audience = overrideAudience && overrideAudience.length > 0
+            ? { list: overrideAudience, candidates: overrideAudience.length }
+            : await buildStoryAudienceJids(adminMentions);
         const audienceJidList = audience.list;
         if (audienceJidList.length === 0) {
             throw new Error("Daftar penerima story kosong (tidak ada nomor valid).");
