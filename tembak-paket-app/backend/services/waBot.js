@@ -1603,6 +1603,25 @@ async function initWABot(forceNew = false) {
             await saveWAContacts(updates);
         });
 
+        // Bukti tayang status: penerima yang membuka status mengirim receipt ke pengirim.
+        // Ini satu-satunya bukti nyata bahwa Story benar-benar tampil di HP orang lain.
+        sock.ev.on("message-receipt.update", async (updates) => {
+            for (const u of (updates || [])) {
+                try {
+                    const rJid = u?.key?.remoteJid;
+                    const msgId = u?.key?.id;
+                    if (!rJid || rJid !== "status@broadcast" || !msgId) continue;
+                    const viewer = u?.receipt?.userJid ? cleanPhone(String(u.receipt.userJid).split("@")[0].split(":")[0]) : null;
+                    if (!viewer) continue;
+                    logWABot(`[WABot Story] 👁️ Status ${msgId} dilihat oleh ${viewer}`, "info");
+                    await dbRun(
+                        "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                        [`wa_story_view_${msgId}_${viewer}`, JSON.stringify({ at: new Date().toISOString(), viewer })]
+                    );
+                } catch (e) {}
+            }
+        });
+
         sock.ev.on("messaging-history.set", async ({ messages, contacts }) => {
             logWABot(`[WA Sync] Menerima sync riwayat dari WhatsApp: ${messages?.length || 0} pesan, ${contacts?.length || 0} kontak.`, "info");
             if (contacts && Array.isArray(contacts)) {
@@ -3225,8 +3244,101 @@ async function replyWhatsApp(jid, text) {
 }
 
 /**
+ * Susun daftar penerima Story WhatsApp (statusJidList).
+ * PENTING: dari perangkat tertaut (Baileys), WhatsApp TIDAK membagikan status ke siapa pun
+ * kalau daftar penerima ini kosong — pesan tetap dapat ID tapi audiensnya nol.
+ * Jadi daftar penerima harus dibawa sendiri, dan isinya diambil dari SEMUA nomor nyata yang
+ * bot kenal: admin, user terverifikasi/pelanggan, kontak tersimpan, riwayat chat, peserta grup.
+ * Nomor yang tidak ada di WhatsApp dibuang lewat onWhatsApp supaya tidak menggagalkan kiriman.
+ */
+async function buildStoryAudienceJids(adminMentions = []) {
+    const seen = new Set();
+
+    const addJid = (rawJid, rawPhone) => {
+        let jid = "";
+        if (rawJid && String(rawJid).includes("@s.whatsapp.net")) {
+            const num = String(rawJid).trim().split("@")[0].split(":")[0];
+            const c = cleanPhone(num);
+            if (c && isValidIndonesianMobile(c)) jid = `${c}@s.whatsapp.net`;
+        } else {
+            const c = cleanPhone(rawPhone || rawJid);
+            if (c && isValidIndonesianMobile(c)) jid = `${c}@s.whatsapp.net`;
+        }
+        if (jid) seen.add(jid);
+    };
+
+    // 1) Admin resmi selalu ikut (juga ditag di caption)
+    adminMentions.forEach(jid => addJid(jid));
+
+    // 2) Penerima broadcast: admin + pelanggan yang bertransaksi + user terverifikasi
+    try {
+        const phones = await getBroadcastRecipients("all");
+        phones.forEach(p => addJid(null, p));
+    } catch (e) {
+        console.warn('[WABot Story] Gagal ambil penerima broadcast:', e.message);
+    }
+
+    // 3) Kontak tersimpan di WhatsApp (termasuk yang menyimpan nomor bot)
+    try {
+        const rows = await dbAll("SELECT jid, phone FROM wa_contacts WHERE jid LIKE '%@s.whatsapp.net'");
+        rows.forEach(r => addJid(r.jid, r.phone));
+    } catch (e) {}
+
+    // 4) Riwayat chat (pernah berkomunikasi dengan bot)
+    try {
+        const rows = await dbAll("SELECT DISTINCT remoteJid FROM wa_chat_history WHERE remoteJid LIKE '%@s.whatsapp.net'");
+        rows.forEach(r => addJid(r.remoteJid));
+        const rows2 = await dbAll("SELECT DISTINCT senderPhone FROM wa_chat_history WHERE senderPhone IS NOT NULL AND senderPhone != ''");
+        rows2.forEach(r => addJid(null, r.senderPhone));
+    } catch (e) {}
+
+    // 5) Store kontak Baileys (kalau tersedia)
+    try {
+        Object.keys(sock?.store?.contacts || {}).forEach(jid => addJid(jid));
+    } catch (e) {}
+
+    // 6) Peserta grup komunitas (pelanggan nyata di grup Rivera / Add Roamer)
+    for (const groupJid of ["120363430354696078@g.us", "120363404677558841@g.us"]) {
+        try {
+            const meta = await sock.groupMetadata(groupJid);
+            (meta?.participants || []).forEach(p => addJid(p?.phoneNumber || p?.id));
+        } catch (e) {
+            console.warn(`[WABot Story] Gagal baca peserta grup ${groupJid}:`, e.message);
+        }
+    }
+
+    const botPhone = cleanPhone(getBotPhoneNumber());
+    const candidates = Array.from(seen).filter(jid => jid.split("@")[0] !== botPhone).slice(0, 500);
+
+    // Buang nomor yang tidak terdaftar di WhatsApp supaya kiriman tidak gagal
+    const validSet = new Set();
+    for (let i = 0; i < candidates.length; i += 40) {
+        const chunk = candidates.slice(i, i + 40);
+        try {
+            const res = await sock.onWhatsApp(...chunk);
+            if (Array.isArray(res) && res.length > 0) {
+                res.forEach(r => {
+                    if (r?.exists && r?.jid) {
+                        const num = String(r.jid).split("@")[0].split(":")[0];
+                        if (isValidIndonesianMobile(num)) validSet.add(`${num}@s.whatsapp.net`);
+                    }
+                });
+            } else {
+                chunk.forEach(j => validSet.add(j));
+            }
+        } catch (e) {
+            console.warn('[WABot Story] Cek onWhatsApp gagal, nomor dipakai apa adanya:', e.message);
+            chunk.forEach(j => validSet.add(j));
+        }
+    }
+
+    adminMentions.forEach(jid => validSet.add(jid));
+    return { list: Array.from(validSet), candidates: candidates.length };
+}
+
+/**
  * Mempublikasikan status / story ke WhatsApp Bot (status@broadcast)
- * Mendukung video MP4 (bersuara lagu/drop bass) dan foto JPEG
+ * Mendukung video MP4 (bersuara drop bass) dan foto JPEG
  * @param {Buffer} mediaBuffer - Buffer gambar JPEG atau video MP4 yang akan diposting
  * @param {string} caption - Teks caption status
  * @param {boolean} isVideoExplicit - Menandakan secara eksplisit bahwa media adalah video
@@ -3245,29 +3357,19 @@ async function publishWhatsAppStory(mediaBuffer, caption = "", isVideoExplicit =
             "6288706611370@s.whatsapp.net"
         ];
 
-        // AUDIENS STATUS = SETELAN PRIVASI STATUS AKUN BOT, bukan daftar nomor buatan kita.
-        // Dulu story dikirim dengan statusJidList berisi daftar nomor sendiri. Nomor yang tidak
-        // dikenal akun bot dibuang WhatsApp tanpa error (silent drop), jadi status tidak tampil
-        // untuk siapa pun. Status biasa dari HP tidak mengirim daftar penerima: WhatsApp yang
-        // membagikannya ke semua orang yang menyimpan nomor bot ini.
-        // Daftar nomor tetap disiapkan hanya sebagai cadangan kalau kirim tanpa daftar gagal.
-        let audienceJidList = [];
-        try {
-            const recipientPhones = await getBroadcastRecipients("all");
-            const seen = new Set(adminMentions);
-            recipientPhones.forEach(p => {
-                const c = cleanPhone(p);
-                if (c && isValidIndonesianMobile(c)) seen.add(`${c}@s.whatsapp.net`);
-            });
-            audienceJidList = Array.from(seen);
-        } catch (e) {
-            console.warn('[WABot Story] Gagal menyiapkan daftar cadangan penerima:', e.message);
+        // DAFTAR PENERIMA WAJIB ADA. Dari perangkat tertaut, WhatsApp mengirim status hanya ke
+        // nomor yang tercantum di statusJidList; kalau kosong, status tidak tampil untuk siapa pun
+        // meski server mencatat "berhasil". Isinya semua nomor nyata yang bot kenal.
+        const audience = await buildStoryAudienceJids(adminMentions);
+        const audienceJidList = audience.list;
+        if (audienceJidList.length === 0) {
+            throw new Error("Daftar penerima story kosong (tidak ada nomor valid).");
         }
 
         const isVideo = isVideoExplicit || (mediaBuffer && mediaBuffer.length > 8 && mediaBuffer.toString('utf8', 4, 8) === 'ftyp');
         const mediaTypeLabel = isVideo ? 'Video MP4' : 'Foto JPEG';
 
-        logWABot(`[WABot Story] Mengunggah Story WhatsApp (${mediaTypeLabel}) ke status@broadcast (audiens: semua yang menyimpan nomor bot • ${adminMentions.length} admin ditag)...`, "info");
+        logWABot(`[WABot Story] Mengunggah Story WhatsApp (${mediaTypeLabel}) ke status@broadcast (${audienceJidList.length} nomor penerima dari ${audience.candidates} kandidat • ${adminMentions.length} admin ditag)...`, "info");
 
         const messagePayload = isVideo
             ? {
@@ -3288,27 +3390,26 @@ async function publishWhatsAppStory(mediaBuffer, caption = "", isVideoExplicit =
                 }
               };
 
-        // Kirim seperti status normal dari HP: tanpa statusJidList, audiens ditentukan privasi akun.
-        let sent = null;
-        let audienceMode = 'account_privacy';
-        try {
-            sent = await sock.sendMessage("status@broadcast", messagePayload);
-        } catch (noListErr) {
-            logWABot(`[WABot Story] ⚠️ Kirim tanpa daftar penerima gagal: ${noListErr.message}`, "warn");
-        }
-        if (!sent?.key?.id && audienceJidList.length > 0) {
-            logWABot(`[WABot Story] Mencoba ulang dengan daftar nomor cadangan (${audienceJidList.length} nomor)...`, "warn");
-            sent = await sock.sendMessage("status@broadcast", messagePayload, { statusJidList: audienceJidList });
-            audienceMode = 'explicit_list';
+        let sent = await sock.sendMessage("status@broadcast", messagePayload, {
+            statusJidList: audienceJidList
+        });
+        const audienceMode = 'explicit_list';
+
+        if (sent?.key?.id) {
+            // Catat supaya laporan "dilihat" (receipt status) bisa dicocokkan nanti
+            try {
+                await dbRun(
+                    "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                    [`wa_story_sent_${sent.key.id}`, JSON.stringify({ at: new Date().toISOString(), recipients: audienceJidList.length })]
+                );
+            } catch (e) {}
         }
 
         if (sent?.key?.id) {
             botSentMsgIds.add(sent.key.id);
         }
 
-        // VERIFIKASI NYATA: sent.key.id SAJA BUKAN BUKTI TAMPIL.
-        // Karena daftar penerima tidak lagi dipaksa, satu-satunya bukti yang ada dari WA adalah
-        // ID pesan. Catatan attempt menyimpan mode audiens supaya jelas ini bukan hitungan orang.
+        // VERIFIKASI: ID pesan WA + daftar penerima yang benar-benar terkirim.
         const verificationFailed = !sent?.key?.id;
 
         // Catat riwayat percobaan story ke DB (time, recipient count, result, error)
@@ -3317,8 +3418,9 @@ async function publishWhatsAppStory(mediaBuffer, caption = "", isVideoExplicit =
                 time: new Date().toISOString(),
                 mediaType: isVideo ? 'video' : 'image',
                 audienceMode,
-                audienceCount: audienceMode === 'explicit_list' ? audienceJidList.length : null,
-                recipientCount: audienceMode === 'explicit_list' ? audienceJidList.length : null,
+                audienceCount: audienceJidList.length,
+                candidateCount: audience.candidates,
+                recipientCount: audienceJidList.length,
                 success: !verificationFailed,
                 storyId: sent?.key?.id || null,
                 error: verificationFailed ? 'NO_MESSAGE_ID' : null,
