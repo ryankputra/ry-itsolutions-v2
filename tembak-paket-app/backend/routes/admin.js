@@ -2242,7 +2242,8 @@ router.post(['/admin/story/trigger-test', '/story/trigger-test'], (req, res, nex
             `</svg>`;
         const buffer = await sharp(Buffer.from(svg)).jpeg({ quality: 90 }).toBuffer();
         const { publishWhatsAppStory } = require('../services/waBot');
-        const result = await publishWhatsAppStory(buffer, 'TES STATUS — abaikan', false, null, { audienceJidList: jids });
+        const caption = typeof req.body?.caption === 'string' ? req.body.caption : 'TES STATUS — abaikan';
+        const result = await publishWhatsAppStory(buffer, caption, false, null, { audienceJidList: jids });
         return res.json({ status: true, jids, result });
     } catch (err) {
         return res.status(500).json({ status: false, message: err.message });
