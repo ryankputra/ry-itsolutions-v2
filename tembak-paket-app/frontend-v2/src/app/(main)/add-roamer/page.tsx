@@ -94,6 +94,8 @@ function UnblockImeiContent() {
   const [showSuccessPop, setShowSuccessPop] = useState(false);
   const [serviceStatus, setServiceStatus] = useState({ isOpen: true, note: "" });
   const [announcements, setAnnouncements] = useState<any[]>([]);
+  // Rating ringkas untuk header gaya toko online (★4.9 · 22 terjual).
+  const [reviewSummary, setReviewSummary] = useState<{ average: number; total: number } | null>(null);
 
   // Coupon Promo & Voucher Modal State (Shopee Style)
   const [couponCode, setCouponCode] = useState("");
@@ -136,8 +138,9 @@ function UnblockImeiContent() {
       fetch('/api/manual-services-pricing', { credentials: 'include' }).then(res => safeJson(res)).catch(() => null),
       fetch('/api/imei-service-status', { credentials: 'include' }).then(res => safeJson(res)).catch(() => null),
       fetch('/api/user/announcement', { credentials: 'include' }).then(res => safeJson(res)).catch(() => null),
-      fetch('/api/coupons/public', { credentials: 'include' }).then(res => safeJson(res)).catch(() => null)
-    ]).then(([pkgData, prcData, statusData, annData, couponData]) => {
+      fetch('/api/coupons/public', { credentials: 'include' }).then(res => safeJson(res)).catch(() => null),
+      fetch('/api/reviews?productId=add-roamer&limit=1', { credentials: 'include' }).then(res => safeJson(res)).catch(() => null)
+    ]).then(([pkgData, prcData, statusData, annData, couponData, revData]) => {
       if (pkgData?.status && Array.isArray(pkgData.data)) {
         const visiblePkgs = pkgData.data.filter((p: any) => p && p.isVisible !== false);
         setPackages(visiblePkgs);
@@ -158,6 +161,10 @@ function UnblockImeiContent() {
         }
       }
       if (couponData?.status && Array.isArray(couponData.data)) setPublicCoupons(couponData.data);
+      if (revData?.status && revData.summary) {
+        const totalReviews = Number(revData.summary.totalReviews) || 0;
+        setReviewSummary(totalReviews > 0 ? { average: Number(revData.summary.averageRating) || 0, total: totalReviews } : null);
+      }
       setLoading(false);
     });
   }, []);
@@ -197,6 +204,11 @@ function UnblockImeiContent() {
     });
     return Array.from(map.values());
   }, [safePackages]);
+
+  const totalSold = useMemo(
+    () => uniquePackages.reduce((sum: number, p: any) => sum + getSoldCount(p), 0),
+    [uniquePackages]
+  );
 
   const imeiList = parseMultipleImeis(imei);
   const imeiCount = imeiList.length > 0 ? imeiList.length : 1;
@@ -774,6 +786,30 @@ function UnblockImeiContent() {
             </span>
           </div>
           <p className="text-xs text-ink-muted">Aktivasi sinyal HP All Operator resmi &amp; 100% bergaransi.</p>
+          <div className="mt-1 flex items-center gap-x-2.5 gap-y-1 flex-wrap text-[11px] text-ink-muted">
+            {reviewSummary && (
+              <span className="inline-flex items-center gap-1">
+                <svg className="w-3 h-3 text-amber-400" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M12 17.25l-6.172 3.245 1.179-6.873-4.993-4.867 6.9-1.002L12 2.25l3.086 6.253 6.9 1.002-4.993 4.867 1.179 6.873z" />
+                </svg>
+                <b className="text-ink">{reviewSummary.average.toFixed(1).replace('.', ',')}</b>
+                <span>({reviewSummary.total} ulasan)</span>
+              </span>
+            )}
+            {totalSold > 0 && (
+              <>
+                {reviewSummary && <span className="text-hairline">·</span>}
+                <span><b className="text-ink">{totalSold}</b> terjual</span>
+              </>
+            )}
+            <span className="text-hairline">·</span>
+            <span className="inline-flex items-center gap-1">
+              <svg className="w-3 h-3 text-emerald-500" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" />
+              </svg>
+              Semua operator
+            </span>
+          </div>
         </div>
       </div>
 
@@ -1035,36 +1071,78 @@ function UnblockImeiContent() {
                           ? Number(optSp[selectedSpeed])
                           : lowestPrice;
 
+                        const tileGrad = idx % 3 === 0
+                          ? "from-emerald-500 to-teal-600"
+                          : idx % 3 === 1
+                          ? "from-indigo-500 to-blue-600"
+                          : "from-amber-500 to-orange-600";
+                        const speedRangeChip = String(speedOptions.find(s => s.id === selectedSpeed)?.rangeText || "").split(",")[0];
+
                         return (
                           <div
                             key={opt.id || idx}
                             onClick={() => !isClosed && setSelectedPkgId(opt.id)}
-                            className={`relative p-4 rounded-2xl border text-left flex flex-col justify-between transition-all card-hover btn-press select-none cursor-pointer ${
-                              isClosed ? "opacity-60 cursor-not-allowed border-amber-300/50 bg-amber-50/30" : ""
+                            className={`relative rounded-3xl border overflow-hidden flex flex-col text-left transition-all card-hover btn-press select-none ${
+                              isClosed ? "opacity-75 border-amber-300/60 cursor-not-allowed" : "cursor-pointer"
                             } ${
                               isSelected
-                                ? "border-primary bg-primary/5 shadow-md ring-2 ring-primary/25"
-                                : "border-hairline bg-canvas hover:border-primary/40 hover:bg-parchment"
+                                ? "border-primary shadow-lg ring-2 ring-primary/25"
+                                : "border-hairline bg-canvas hover:border-primary/40 hover:shadow-md"
                             }`}
                           >
-                            <div>
-                              {/* Header Card */}
-                              <div className="flex items-center justify-between gap-1 mb-2">
-                                <span className="font-extrabold text-xs sm:text-sm text-ink truncate">{opt.duration}</span>
-                                {opt.is_open_now === false ? (
-                                  <span className="px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 text-[8px] font-bold uppercase tracking-wider shrink-0 border border-amber-300">
-                                    Tutup
+                            {/* Foto / ilustrasi produk */}
+                            <div className={`relative h-24 bg-gradient-to-br ${isClosed ? "from-slate-400 to-slate-500" : tileGrad} px-3 py-2.5 flex flex-col justify-between overflow-hidden`}>
+                              <div className="absolute -right-5 -bottom-7 w-24 h-24 rounded-full bg-white/10" />
+                              <div className="absolute -left-6 -top-8 w-16 h-16 rounded-full bg-black/10" />
+                              <div className="relative flex items-start justify-between gap-1">
+                                <span className="px-2 py-0.5 rounded-full bg-white/25 text-white text-[8px] font-black uppercase tracking-wider backdrop-blur-xs">
+                                  {isClosed ? "Tutup" : isBestSeller ? "Terlaris" : "Garansi Resmi"}
+                                </span>
+                                {isSelected && !isClosed && (
+                                  <span className="w-5 h-5 rounded-full bg-white text-primary flex items-center justify-center shadow-sm">
+                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={3.5} viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                    </svg>
                                   </span>
-                                ) : isBestSeller ? (
-                                  <span className="px-2 py-0.5 rounded-full bg-orange-500 text-white text-[8px] font-black uppercase tracking-wider shrink-0">
-                                    TERLARIS
+                                )}
+                              </div>
+                              <div className="relative flex items-end justify-between gap-2">
+                                <div className="text-white min-w-0">
+                                  <p className="text-[8px] font-bold uppercase tracking-widest opacity-80">Masa aktif</p>
+                                  <p className="font-black text-xl leading-tight drop-shadow-sm truncate">{opt.duration}</p>
+                                </div>
+                                <svg className="w-8 h-8 text-white/70 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.7} viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
+                                </svg>
+                              </div>
+                            </div>
+
+                            <div className="p-3 flex flex-col flex-1">
+                              <p className="text-[10px] text-ink-muted line-clamp-1">
+                                {opt.description || `Garansi sinyal penuh ${opt.duration}`}
+                              </p>
+
+                              {/* Info ringkas: kecepatan + jumlah terjual */}
+                              <div className="mt-1.5 flex items-center gap-1.5 flex-wrap min-w-0">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-primary/10 text-primary text-[9px] font-black max-w-full">
+                                  <svg className="w-2.5 h-2.5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                  </svg>
+                                  <span className="truncate">{speedRangeChip || "—"}</span>
+                                </span>
+                                {soldCount > 0 && (
+                                  <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-ink-muted">
+                                    <svg className="w-2.5 h-2.5 opacity-70" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007z" />
+                                    </svg>
+                                    {soldCount.toLocaleString("id-ID")} terjual
                                   </span>
-                                ) : null}
+                                )}
                               </div>
 
-                              {/* Countdown if closed */}
-                              {opt.is_open_now === false && (
-                                <div className="mb-2 p-1.5 rounded-lg bg-amber-500/10 border border-amber-300/60 text-amber-800 dark:text-amber-300">
+                              {/* Hitung mundur kalau paket tutup */}
+                              {isClosed && (
+                                <div className="mt-2 p-1.5 rounded-lg bg-amber-500/10 border border-amber-300/60 text-amber-800 dark:text-amber-300">
                                   <div className="text-[10px] font-bold flex items-center justify-between">
                                     <span>Buka Pkl {String(opt.open_hour ?? 0).padStart(2, '0')}:00 WIB</span>
                                     <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
@@ -1076,42 +1154,37 @@ function UnblockImeiContent() {
                                 </div>
                               )}
 
-                              {/* Pricing */}
-                              <p className="text-[10px] text-ink-muted line-through">
-                                Rp {(activeCardPrice + 20000).toLocaleString("id-ID")}
-                              </p>
-                              <p className="font-black text-sm sm:text-base text-primary">
-                                {isSelected ? `Rp ${activeCardPrice.toLocaleString("id-ID")}` : `Mulai Rp ${lowestPrice.toLocaleString("id-ID")}`}
-                              </p>
-                              <span className="text-[10px] text-ink-muted block mt-0.5">
-                                {opt.description || `Garansi Sinyal Penuh ${opt.duration}`}
-                              </span>
-                              {soldCount > 0 && (
-                                <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-bold text-ink-muted">
-                                  <svg className="w-3 h-3 opacity-70" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007z" />
-                                  </svg>
-                                  {soldCount.toLocaleString("id-ID")}× dibeli
-                                </span>
-                              )}
-                            </div>
+                              {/* Harga */}
+                              <div className="mt-auto pt-2.5">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="text-[10px] text-ink-muted line-through">
+                                    Rp {(activeCardPrice + 20000).toLocaleString("id-ID")}
+                                  </span>
+                                  <span className="text-[9px] font-black text-rose-600 dark:text-rose-400 bg-rose-500/10 px-1.5 py-0.5 rounded">
+                                    Hemat 20rb
+                                  </span>
+                                </div>
+                                <p className="font-black text-lg text-ink leading-tight">
+                                  Rp {activeCardPrice.toLocaleString("id-ID")}
+                                  <span className="text-[9px] font-semibold text-ink-muted ml-1">/ IMEI</span>
+                                </p>
+                              </div>
 
-                            {/* Footer card info */}
-                            <div className="mt-3 pt-2 border-t border-hairline/70 flex items-center justify-between text-[10px]">
-                              {optSp.wholesale_enabled ? (
-                                <span className="flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400 cursor-help relative group" title="Harga reseller otomatis untuk ≥2 IMEI">
-                                  <span>Harga Reseller ≥{optSp.wholesale_min_qty || 2} IMEI</span>
-                                  <svg className="w-3 h-3 opacity-70" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
-                                  </svg>
-                                </span>
-                              ) : (
-                                <span className="text-ink-muted">Garansi Resmi</span>
-                              )}
-                              {isSelected && (
-                                <span className="w-4 h-4 rounded-full bg-primary text-white flex items-center justify-center">
-                                  <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
-                                </span>
+                              {/* Tombol pilih (visual) */}
+                              <div className={`mt-2 h-8 rounded-xl flex items-center justify-center gap-1 text-[11px] font-bold ${
+                                isClosed
+                                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                  : isSelected
+                                  ? "bg-primary text-white"
+                                  : "bg-primary/10 text-primary"
+                              }`}>
+                                {isClosed ? "Sedang Tutup" : isSelected ? "✓ Dipilih" : "Pilih Paket"}
+                              </div>
+
+                              {optSp.wholesale_enabled && (
+                                <p className="mt-1.5 text-[9px] font-bold text-emerald-600 dark:text-emerald-400 text-center">
+                                  Harga reseller ≥{optSp.wholesale_min_qty || 2} IMEI
+                                </p>
                               )}
                             </div>
                           </div>
@@ -1134,57 +1207,60 @@ function UnblockImeiContent() {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {speedOptions.map((opt) => (
-                        <div
-                          key={opt.id}
-                          onClick={() => !opt.isMaintenance && setSelectedSpeed(opt.id)}
-                          className={`p-3 rounded-2xl border text-left transition-all card-hover btn-press select-none cursor-pointer ${
-                            opt.isMaintenance
-                              ? "border-amber-300/60 bg-amber-50/60 dark:bg-amber-950/30 cursor-not-allowed opacity-80"
-                              : selectedSpeed === opt.id
-                              ? "border-primary bg-primary/5 shadow-sm ring-2 ring-primary/25"
-                              : "border-hairline bg-canvas hover:bg-parchment"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="font-extrabold text-xs text-ink capitalize truncate">
-                              {opt.label}
+                    <div className="space-y-2">
+                      {speedOptions.map((opt) => {
+                        const rangeChip = String(opt.rangeText || "").split(",")[0];
+                        const hint = opt.id === "fast"
+                          ? "Antrean prioritas, dikerjakan lebih dulu"
+                          : opt.id === "semi"
+                          ? "Dikerjakan di hari yang sama"
+                          : "Dikirim pada batch harian server";
+                        const isActive = selectedSpeed === opt.id && !opt.isMaintenance;
+                        return (
+                          <button
+                            type="button"
+                            key={opt.id}
+                            disabled={opt.isMaintenance}
+                            onClick={() => setSelectedSpeed(opt.id)}
+                            className={`w-full flex items-center gap-3 p-3 rounded-2xl border text-left transition-all btn-press select-none ${
+                              opt.isMaintenance
+                                ? "border-amber-300/60 bg-amber-50/60 dark:bg-amber-950/30 cursor-not-allowed opacity-80"
+                                : isActive
+                                ? "border-primary bg-primary/5 shadow-sm ring-2 ring-primary/25 cursor-pointer"
+                                : "border-hairline bg-canvas hover:bg-parchment cursor-pointer"
+                            }`}
+                          >
+                            <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isActive ? "border-primary" : "border-hairline"}`}>
+                              {isActive && <span className="w-2 h-2 rounded-full bg-primary"></span>}
                             </span>
-                            {selectedSpeed === opt.id && !opt.isMaintenance && (
-                              <span className="w-3.5 h-3.5 rounded-full bg-primary text-white flex items-center justify-center shrink-0">
-                                <svg className="w-2 h-2" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
-                              </span>
-                            )}
-                          </div>
-
-                          {opt.isMaintenance ? (
-                            <div className="mt-1">
-                              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 block">
-                                Maintenance
-                              </span>
-                              {opt.maintenanceText && (
-                                <span className="text-[9px] text-amber-600/90 dark:text-amber-500/90 block mt-0.5 line-clamp-2">
-                                  {opt.maintenanceText}
-                                </span>
-                              )}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                                <span className="font-extrabold text-xs text-ink">{opt.label}</span>
+                                {!opt.isMaintenance && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-primary/10 text-primary text-[9px] font-black max-w-full">
+                                    <svg className="w-2.5 h-2.5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <span className="truncate">{rangeChip}</span>
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[10px] text-ink-muted mt-0.5 truncate">
+                                {opt.isMaintenance ? (opt.maintenanceText || "Sedang tidak tersedia") : hint}
+                              </p>
                             </div>
-                          ) : (
-                            <div className="mt-1">
-                              <span className="text-[10px] text-ink-muted block line-clamp-2">
-                                {opt.rangeText}
-                              </span>
-                              <span className="text-xs font-black text-primary block mt-1">
-                                {opt.isSpecificPrice
-                                  ? `Rp ${Number(opt.price).toLocaleString("id-ID")}`
-                                  : opt.price === 0
-                                  ? "Termasuk Paket"
-                                  : `+Rp ${Number(opt.price).toLocaleString("id-ID")}`}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                            <span className={`text-xs font-black shrink-0 ${opt.isMaintenance ? "text-ink-muted" : "text-primary"}`}>
+                              {opt.isMaintenance
+                                ? "—"
+                                : opt.isSpecificPrice
+                                ? `Rp ${Number(opt.price).toLocaleString("id-ID")}`
+                                : opt.price === 0
+                                ? "Termasuk"
+                                : `+Rp ${Number(opt.price).toLocaleString("id-ID")}`}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
 
                     {/* Disclaimer Cutoff Time */}
@@ -1236,22 +1312,34 @@ function UnblockImeiContent() {
                   </div>
                 )}
 
-                                {/* Step 1 Next Button */}
-                <div className="pt-2">
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      if (validateStep1()) {
-                        setCurrentStep(2);
-                      }
-                    }}
-                    className="w-full h-12 rounded-2xl bg-primary hover:bg-primary-hover text-white font-bold text-sm shadow-md shadow-primary/25 btn-press btn-glow flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <span>Lanjut ke Data HP &amp; IMEI (Langkah 2)</span>
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                    </svg>
-                  </Button>
+                {/* Bar checkout lengket (gaya e-commerce) */}
+                <div className="sticky bottom-2 z-20 pt-1">
+                  <div className="rounded-2xl border border-hairline bg-canvas/95 backdrop-blur-md p-2.5 shadow-lg flex items-center gap-3">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[9px] font-bold uppercase tracking-wider text-ink-muted truncate">
+                        {selectedPkg?.duration || "Paket belum dipilih"} · {speedOptions.find(s => s.id === selectedSpeed)?.label || "Kecepatan belum dipilih"}
+                      </p>
+                      <p className="font-black text-base text-ink leading-tight">
+                        Rp {rawTotalPrice.toLocaleString("id-ID")}
+                        <span className="text-[9px] font-semibold text-ink-muted ml-1">/ {imeiCount} IMEI</span>
+                      </p>
+                      <p className="text-[9px] text-ink-muted truncate">Belum termasuk voucher &amp; poin</p>
+                    </div>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        if (validateStep1()) {
+                          setCurrentStep(2);
+                        }
+                      }}
+                      className="h-11 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-xs shadow-md shadow-primary/25 btn-press btn-glow flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                    >
+                      <span>Lanjut</span>
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                      </svg>
+                    </Button>
+                  </div>
                 </div>
               </div>
             )}
