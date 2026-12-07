@@ -198,9 +198,13 @@ export default function AdminImeiPage() {
       const [pricingRes, statusRes, imeiRes, ceirSvcRes, dispRes, ceirPriceRes, ceirMaintRes] = await Promise.all([
         fetch("/api/manual-services-pricing", { credentials: "include" }).catch(() => null),
         fetch("/api/admin/imei-service-status", { credentials: "include" }).catch(() => null),
-        fetch("/api/admin/imei-packages", { credentials: "include" })
-          .then((r) => (r.ok ? r : fetch("/api/imei-packages?all=true", { credentials: "include" })))
-          .catch(() => null),
+        (async () => {
+          try {
+            const adminRes = await fetch("/api/admin/imei-packages", { credentials: "include" });
+            if (adminRes.ok) return adminRes;
+          } catch (e) {}
+          return fetch("/api/imei-packages?all=true", { credentials: "include" }).catch(() => null);
+        })(),
         fetch("/api/admin/ceirgo-services", { credentials: "include" }).catch(() => null),
         fetch("/api/admin/ceirgo-display-settings", { credentials: "include" }).catch(() => null),
         fetch("/api/admin/ceirgo-pricing", { credentials: "include" }).catch(() => null),
