@@ -73,3 +73,36 @@ self.addEventListener('notificationclick', (event) => {
     })
   );
 });
+
+// Browser memutar / membatalkan subscription push (mis. endpoint FCM kedaluwarsa).
+// Daftarkan ulang perangkat lalu kirim endpoint baru ke server, supaya push tidak berhenti diam-diam.
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const res = await fetch('/api/push/vapid-public-key');
+        const data = await res.json();
+        if (!data || !data.status || !data.publicKey) return;
+
+        const padding = '='.repeat((4 - (data.publicKey.length % 4)) % 4);
+        const base64 = (data.publicKey + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const raw = atob(base64);
+        const key = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) key[i] = raw.charCodeAt(i);
+
+        const subscription = await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: key
+        });
+
+        await fetch('/api/push/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subscription })
+        });
+      } catch (e) {
+        // biarkan halaman yang memperbaiki lewat subscribeToPushNotifications
+      }
+    })()
+  );
+});

@@ -16,6 +16,64 @@ function urlBase64ToUint8Array(base64String: string) {
   return outputArray;
 }
 
+/**
+ * Bandingkan Application Server Key milik subscription lama dengan kunci VAPID server.
+ * Kalau kunci server sudah berganti, subscription lama TIDAK akan pernah bisa dikirimi push
+ * (server push menolak dengan "Received unexpected response code"), jadi harus dibuat ulang.
+ */
+function subscriptionMatchesKey(sub: PushSubscription | null, publicKey: string): boolean {
+  if (!sub) return false;
+  try {
+    const current = (sub.options as any)?.applicationServerKey;
+    if (!current) return false;
+    const a = new Uint8Array(current as ArrayBuffer);
+    const b = urlBase64ToUint8Array(publicKey);
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) return false;
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * Ambil subscription yang valid untuk kunci VAPID aktif.
+ * Subscription dengan kunci lama dibuang lalu didaftarkan ulang, agar error push hilang sendiri.
+ */
+async function ensureSubscription(
+  reg: ServiceWorkerRegistration,
+  publicKey: string
+): Promise<PushSubscription> {
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && !subscriptionMatchesKey(sub, publicKey)) {
+    try {
+      await sub.unsubscribe();
+      console.warn('[PushClient] Subscription lama memakai VAPID key berbeda, didaftarkan ulang.');
+    } catch (e) {}
+    sub = null;
+  }
+  if (!sub) {
+    sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(publicKey)
+    });
+  }
+  return sub;
+}
+
+async function postSubscription(sub: PushSubscription): Promise<{ ok: boolean; message?: string }> {
+  const saveRes = await fetch('/api/push/subscribe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ subscription: sub })
+  });
+  const saveData = await saveRes.json().catch(() => null);
+  return { ok: !!(saveRes.ok && saveData?.status), message: saveData?.message };
+}
+
 export function isPushSupported(): boolean {
   if (typeof window === 'undefined') return false;
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -96,37 +154,22 @@ export async function subscribeToPushNotifications(): Promise<{
       };
     }
 
-    // 4. Get existing or subscribe new
-    let subscription = await reg.pushManager.getSubscription();
-    if (!subscription) {
-      const appServerKey = urlBase64ToUint8Array(keyData.publicKey);
-      subscription = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: appServerKey
-      });
-    }
+    // 4. Get existing or subscribe new (buang subscription dengan kunci VAPID lama)
+    const subscription = await ensureSubscription(reg, keyData.publicKey);
 
     // 5. Send subscription to server
-    const saveRes = await fetch('/api/push/subscribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ subscription })
-    });
-    const saveData = await saveRes.json().catch(() => null);
-
-    if (saveRes.ok && saveData?.status) {
+    const saved = await postSubscription(subscription);
+    if (saved.ok) {
       return {
         success: true,
         message: 'Notifikasi status bar HP berhasil diaktifkan!',
         subscription
       };
-    } else {
-      return {
-        success: false,
-        message: saveData?.message || 'Gagal mendaftarkan perangkat ke server.'
-      };
     }
+    return {
+      success: false,
+      message: saved.message || 'Gagal mendaftarkan perangkat ke server.'
+    };
   } catch (err: any) {
     console.error('[PushClient] Error subscribing:', err);
     return {
@@ -151,22 +194,9 @@ export async function autoSyncPushIfGranted(): Promise<boolean> {
     const keyData = await keyRes.json();
     if (!keyData?.status || !keyData.publicKey) return false;
 
-    let subscription = await reg.pushManager.getSubscription();
-    if (!subscription) {
-      const appServerKey = urlBase64ToUint8Array(keyData.publicKey);
-      subscription = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: appServerKey
-      });
-    }
-
-    await fetch('/api/push/subscribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ subscription })
-    });
-    return true;
+    const subscription = await ensureSubscription(reg, keyData.publicKey);
+    const saved = await postSubscription(subscription);
+    return saved.ok;
   } catch (err) {
     console.warn('[PushClient] Auto-sync skipped:', err);
     return false;
@@ -176,22 +206,48 @@ export async function autoSyncPushIfGranted(): Promise<boolean> {
 /**
  * Send an instant test push notification to this device
  */
+async function sendTestPush(): Promise<{ success: boolean; message: string }> {
+  const reg = await registerServiceWorker();
+  const sub = reg ? await reg.pushManager.getSubscription() : null;
+
+  const res = await fetch('/api/push/test-me', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ endpoint: sub?.endpoint })
+  });
+  const data = await res.json().catch(() => null);
+  return {
+    success: !!(res.ok && data?.status),
+    message: data?.message || (res.ok && data?.status ? 'Notifikasi tes terkirim!' : 'Gagal mengirim notifikasi uji coba.')
+  };
+}
+
+/**
+ * Kirim notifikasi uji ke perangkat ini.
+ * Kalau gagal karena endpoint lama sudah ditolak layanan push, daftarkan ulang perangkat
+ * sekali lalu coba lagi, supaya pengguna tidak terus melihat error yang tidak bisa ia perbaiki.
+ */
 export async function testPushNotification(): Promise<{ success: boolean; message: string }> {
   try {
-    const reg = await registerServiceWorker();
-    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    const first = await sendTestPush();
+    if (first.success) return first;
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return first;
 
-    const res = await fetch('/api/push/test-me', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ endpoint: sub?.endpoint })
-    });
-    const data = await res.json().catch(() => null);
-    return {
-      success: !!(res.ok && data?.status),
-      message: data?.message || (res.ok && data?.status ? 'Notifikasi tes terkirim!' : 'Gagal mengirim notifikasi uji coba.')
-    };
+    const keyRes = await fetch('/api/push/vapid-public-key');
+    const keyData = await keyRes.json().catch(() => null);
+    if (!keyData?.status || !keyData.publicKey) return first;
+
+    const reg = await registerServiceWorker();
+    if (!reg) return first;
+
+    const old = await reg.pushManager.getSubscription();
+    if (old) await old.unsubscribe().catch(() => {});
+    const fresh = await ensureSubscription(reg, keyData.publicKey);
+    const saved = await postSubscription(fresh);
+    if (!saved.ok) return first;
+
+    return await sendTestPush();
   } catch (err: any) {
     return {
       success: false,

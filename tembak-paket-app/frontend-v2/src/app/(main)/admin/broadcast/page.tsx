@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import Swal from "@/lib/sweetalert";
@@ -123,9 +123,9 @@ export default function AdminBroadcastPage() {
     }
   };
 
-  const handleDeleteWebBroadcast = async (id: string) => {
+  const handleDeleteWebBroadcast = async (ids: string[]) => {
     const resConfirm = await Swal.fire({
-      title: "Hapus Broadcast Web?",
+      title: ids.length > 1 ? `Hapus ${ids.length} Broadcast Kembar?` : "Hapus Broadcast Web?",
       text: "Pengumuman ini tidak akan ditampilkan lagi di website.",
       showCancelButton: true,
       confirmButtonText: "Ya, Hapus",
@@ -135,21 +135,42 @@ export default function AdminBroadcastPage() {
     if (!resConfirm.isConfirmed) return;
 
     try {
-      const res = await fetch(`/api/admin/announcement/${id}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-      const d = await safeJson(res);
-      if (d && d.status) {
-        Swal.fire({ title: "Berhasil", text: "Broadcast pengumuman berhasil dihapus.", timer: 1200, showConfirmButton: false });
-        fetchWebBroadcasts();
-      } else {
-        Swal.fire({ title: "Gagal", text: d?.message || "Gagal menghapus pengumuman." });
+      let gagal = 0;
+      for (const id of ids) {
+        const res = await fetch(`/api/admin/announcement/${id}`, {
+          method: "DELETE",
+          credentials: "include",
+        });
+        const d = await safeJson(res);
+        if (!d || !d.status) gagal++;
       }
+      if (gagal === 0) {
+        Swal.fire({ title: "Berhasil", text: "Broadcast pengumuman berhasil dihapus.", timer: 1200, showConfirmButton: false });
+      } else {
+        Swal.fire({ title: "Sebagian Gagal", text: `${gagal} pengumuman gagal dihapus. Coba segarkan lalu ulangi.` });
+      }
+      fetchWebBroadcasts();
     } catch (e) {
       Swal.fire({ title: "Error", text: "Gagal menghubungi server." });
     }
   };
+
+  // Satu broadcast yang terkirim berulang kali tersimpan sebagai beberapa baris identik.
+  // Tampilkan satu baris per isi pesan, dengan jumlah kiriman, supaya daftar tidak menumpuk.
+  const groupedBroadcasts = useMemo(() => {
+    const map = new Map<string, { item: any; ids: string[] }>();
+    for (const b of webBroadcasts) {
+      const key = String(b.message || "").replace(/\s+/g, " ").trim().toLowerCase();
+      const found = map.get(key);
+      if (found) {
+        found.ids.push(b.id);
+        if (new Date(b.createdAt || 0).getTime() > new Date(found.item.createdAt || 0).getTime()) found.item = b;
+      } else {
+        map.set(key, { item: b, ids: [b.id] });
+      }
+    }
+    return Array.from(map.values());
+  }, [webBroadcasts]);
 
   return (
     <div className="space-y-6 max-w-4xl">
@@ -310,30 +331,30 @@ export default function AdminBroadcastPage() {
           </Button>
         </div>
 
-        {webBroadcasts.length === 0 ? (
+        {groupedBroadcasts.length === 0 ? (
           <div className="py-8 text-center text-ink-muted text-xs border border-dashed rounded-xl">
             Belum ada broadcast in-app aktif di website.
           </div>
         ) : (
           <div className="space-y-2.5">
-            {webBroadcasts.map((item, idx) => (
+            {groupedBroadcasts.map((group, idx) => (
               <div
-                key={item.id || idx}
+                key={group.item.id || idx}
                 className="p-3.5 rounded-xl border border-hairline bg-canvas flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs hover:border-primary/30 transition-all"
               >
                 <div className="flex items-start gap-3 flex-1 min-w-0">
                   <div
                     className="w-7 h-7 rounded-lg text-white flex items-center justify-center shrink-0 mt-0.5 text-xs font-black shadow-xs"
-                    style={{ backgroundColor: item.bgColor || "#0066cc" }}
+                    style={{ backgroundColor: group.item.bgColor || "#0066cc" }}
                   >
                     {idx + 1}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-ink leading-relaxed break-words">{item.message}</p>
-                    <div className="flex items-center gap-2 text-[10px] text-ink-muted mt-1">
+                    <p className="text-xs font-semibold text-ink leading-relaxed break-words">{group.item.message}</p>
+                    <div className="flex items-center gap-2 flex-wrap text-[10px] text-ink-muted mt-1">
                       <span>
-                        {item.createdAt
-                          ? new Date(item.createdAt).toLocaleString("id-ID", {
+                        {group.item.createdAt
+                          ? new Date(group.item.createdAt).toLocaleString("id-ID", {
                               day: "numeric",
                               month: "short",
                               year: "numeric",
@@ -343,7 +364,15 @@ export default function AdminBroadcastPage() {
                           : "Baru saja"}
                       </span>
                       <span>&bull;</span>
-                      <span className="font-mono text-primary font-bold">ID: {item.id}</span>
+                      <span className="font-mono text-primary font-bold">ID: {group.item.id}</span>
+                      {group.ids.length > 1 && (
+                        <>
+                          <span>&bull;</span>
+                          <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700 font-bold">
+                            {group.ids.length} kiriman kembar
+                          </span>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -351,11 +380,11 @@ export default function AdminBroadcastPage() {
                 <Button
                   variant="danger"
                   size="sm"
-                  onClick={() => handleDeleteWebBroadcast(item.id)}
+                  onClick={() => handleDeleteWebBroadcast(group.ids)}
                   className="text-xs shrink-0 self-end sm:self-center gap-1.5"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  Hapus
+                  {group.ids.length > 1 ? `Hapus ${group.ids.length}` : "Hapus"}
                 </Button>
               </div>
             ))}

@@ -14,10 +14,6 @@ export function Header({ onMenuClick }: { onMenuClick: () => void }) {
 
   useEffect(() => {
     if (user?.role === 'admin') {
-      if (typeof window !== 'undefined' && 'Notification' in window) {
-        Notification.requestPermission();
-      }
-      
       let lastCount = 0;
       
       const checkOrders = async () => {
