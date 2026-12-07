@@ -146,20 +146,36 @@ export default function AdminImeiPage() {
   const [savingImeiPkg, setSavingImeiPkg] = useState(false);
   const [sendWaBroadcast, setSendWaBroadcast] = useState(false);
 
+  // Semua penyimpanan pengaturan Add Roamer lewat sini. Data server dibaca dulu lalu
+  // digabung dengan perubahan, supaya menyimpan satu field tidak mengosongkan field lain.
+  const putAddRoamer = async (patchFlat: any = null, servicePatch: any = null) => {
+    try {
+      const cur = await fetch("/api/admin/settings/add-roamer", { credentials: "include" });
+      const curData = (await cur.json().catch(() => null))?.data;
+      if (!cur.ok || !curData) return null;
+      const merged = { ...flatFromAddRoamer(curData), ...(patchFlat || {}) };
+      const body: any = addRoamerPayload(merged);
+      body.service = {
+        ...(curData.service || {}),
+        autoProcessing: merged.imei_auto_processing === "true",
+        ...(servicePatch || {}),
+      };
+      const res = await fetch("/api/admin/settings/add-roamer", {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const d = await res.json().catch(() => null);
+      return res.ok && d?.status ? d : null;
+    } catch (e) {
+      return null;
+    }
+  };
+
   const autoSavePricing = (p: any, instant = false) => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    const doSave = async () => {
-      try {
-        await fetch("/api/admin/settings/add-roamer", {
-          method: "PUT",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(addRoamerPayload(p)),
-        });
-      } catch (e) {
-        // ignore
-      }
-    };
+    const doSave = () => putAddRoamer(p);
     if (instant) {
       doSave();
       return;
@@ -380,12 +396,7 @@ export default function AdminImeiPage() {
                 onClick={async () => {
                   const newStatus = !imeiServiceOpen;
                   setImeiServiceOpen(newStatus);
-                  await fetch("/api/admin/settings/add-roamer", {
-                    method: "PUT",
-                    credentials: "include",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ service: { status: newStatus ? "open" : "closed", note: imeiServiceNote } }),
-                  });
+                  await putAddRoamer(null, { status: newStatus ? "open" : "closed" });
                   Swal.fire({ title: "Tersimpan", text: `Status layanan: ${newStatus ? "BUKA" : "TUTUP"}`, timer: 1500, showConfirmButton: false });
                 }}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shadow-xs ${
@@ -426,18 +437,11 @@ export default function AdminImeiPage() {
               <Button
                 className="h-10 shrink-0 text-xs"
                 onClick={async () => {
-                  await fetch("/api/admin/settings/add-roamer", {
-                    method: "PUT",
-                    credentials: "include",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      service: {
-                        status: imeiServiceOpen ? "open" : "closed",
-                        note: imeiServiceNote,
-                        openHour: imeiOpenHour === "" ? null : Number(imeiOpenHour),
-                        closeHour: imeiCloseHour === "" ? null : Number(imeiCloseHour),
-                      },
-                    }),
+                  await putAddRoamer(null, {
+                    status: imeiServiceOpen ? "open" : "closed",
+                    note: imeiServiceNote,
+                    openHour: imeiOpenHour === "" ? null : Number(imeiOpenHour),
+                    closeHour: imeiCloseHour === "" ? null : Number(imeiCloseHour),
                   });
                   Swal.fire({ title: "Berhasil", text: "Catatan status IMEI berhasil disimpan.", timer: 1500, showConfirmButton: false });
                 }}

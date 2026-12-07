@@ -98,19 +98,26 @@ export default function AdminCeirPage() {
 
   const isShown = (code: string) => (isBarcodeCode(code) ? barcodeCodes : cekCeirCodes).includes(code);
 
+  const buildPayload = (mode: "auto" | "manual_on" | "manual_off") => ({
+    pricing,
+    display: { cekCeir: cekCeirCodes, barcode: barcodeCodes },
+    customNames,
+    maintenanceMode: mode,
+  });
+
   const handleSave = async () => {
+    // Jangan menimpa pengaturan di server dengan form kosong saat pemuatan gagal.
+    if (allCodes.length === 0) {
+      Swal.fire({ title: "Data Belum Siap", text: "Muat ulang dulu pengaturan CEIR sebelum menyimpan." });
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch("/api/admin/settings/ceir", {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          pricing,
-          display: { cekCeir: cekCeirCodes, barcode: barcodeCodes },
-          customNames,
-          maintenanceMode,
-        }),
+        body: JSON.stringify(buildPayload(maintenanceMode)),
       });
       const d = await res.json().catch(() => null);
       if (res.ok && d?.status) {
@@ -141,7 +148,7 @@ export default function AdminCeirPage() {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ maintenanceMode: mode }),
+        body: JSON.stringify(buildPayload(mode)),
       });
       const d = await res.json().catch(() => null);
       if (!res.ok || !d?.status) throw new Error(d?.message || "Gagal mengubah mode maintenance.");
