@@ -57,6 +57,8 @@ export function ProductReviewsSection({ productId = "unblock-imei", title = "Ula
   const [selectedProfileUser, setSelectedProfileUser] = useState<Review | null>(null);
   const [likedReviewIds, setLikedReviewIds] = useState<string[]>([]);
   const [canReview, setCanReview] = useState(false);
+  // Order yang dipakai saat kirim ulasan (backend menolak orderId "manual").
+  const [reviewOrder, setReviewOrder] = useState<{ id: string; variation: string } | null>(null);
 
   const fetchReviews = () => {
     setLoading(true);
@@ -114,7 +116,13 @@ export function ProductReviewsSection({ productId = "unblock-imei", title = "Ula
       credentials: "include"
     })
       .then(safeJson)
-      .then((data) => { if (data?.status) setCanReview(Boolean(data.canReview)); })
+      .then((data) => {
+        if (data?.status) {
+          setCanReview(Boolean(data.canReview));
+          const first = Array.isArray(data.completedOrders) ? data.completedOrders[0] : null;
+          if (first?.id) setReviewOrder({ id: first.id, variation: first.packageName || "" });
+        }
+      })
       .catch(() => setCanReview(false));
   }, [productId]);
 
@@ -142,6 +150,8 @@ export function ProductReviewsSection({ productId = "unblock-imei", title = "Ula
       }
       const data = await safeJson(res);
       if (data?.status && data.canReview) {
+        const first = Array.isArray(data.completedOrders) ? data.completedOrders[0] : null;
+        if (first?.id) setReviewOrder({ id: first.id, variation: first.packageName || "" });
         return setShowWriteModal(true);
       }
       // Tidak eligible: tampilkan alasan, JANGAN buka modal.
@@ -203,7 +213,7 @@ export function ProductReviewsSection({ productId = "unblock-imei", title = "Ula
         </article>;
       })}
     </div>}
-    <WriteReviewModal isOpen={showWriteModal} onClose={() => setShowWriteModal(false)} productId={productId} onReviewSubmitted={handleReviewSubmitted} />
+    <WriteReviewModal isOpen={showWriteModal} onClose={() => setShowWriteModal(false)} productId={productId} orderId={reviewOrder?.id} variation={reviewOrder?.variation || undefined} onReviewSubmitted={handleReviewSubmitted} />
     <UserProfileModal isOpen={Boolean(selectedProfileUser)} onClose={() => setSelectedProfileUser(null)} user={selectedProfileUser || undefined} />
   </section>;
 }
