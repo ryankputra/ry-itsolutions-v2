@@ -1,8 +1,29 @@
 "use client";
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import Swal from "@/lib/sweetalert";
 import { safeJson } from "@/lib/api";
 import { playCoinClaimSound, playPopSound } from "@/lib/soundFx";
+
+// Hadiah ulasan dari backend: voucher diskon Rp5.000 (min transaksi Rp150.000, 30 hari).
+// Nama field diterima dalam dua gaya (camelCase / snake_case) supaya tidak pecah kalau backend berubah.
+type ReviewVoucher = { code: string; value: number; minOrder: number; expiresAt: string | null };
+
+function normalizeVoucher(data: any): ReviewVoucher | null {
+  const raw = data?.voucher ?? data?.coupon ?? data?.data?.voucher ?? null;
+  if (!raw || typeof raw !== "object") return null;
+  const value = Number(raw.discountValue ?? raw.discount_value ?? raw.value ?? 0);
+  const minOrder = Number(raw.minOrderAmount ?? raw.min_order_amount ?? raw.minOrder ?? 0);
+  if (!value || value <= 0) return null;
+  return {
+    code: String(raw.code ?? ""),
+    value,
+    minOrder,
+    expiresAt: raw.expiresAt ?? raw.expires_at ?? raw.end_date ?? null,
+  };
+}
+
+const rupiah = (n: number) => `Rp${Number(n || 0).toLocaleString("id-ID")}`;
 
 interface WriteReviewModalProps {
   isOpen: boolean;
@@ -26,6 +47,9 @@ export function WriteReviewModal({
   const [comment, setComment] = useState("");
   const [images, setImages] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [sentVoucher, setSentVoucher] = useState<ReviewVoucher | null>(null);
+  const [sent, setSent] = useState(false);
+  const router = useRouter();
 
   if (!isOpen) return null;
 
@@ -89,15 +113,10 @@ export function WriteReviewModal({
 
       if (res.ok && data?.status) {
         try { playCoinClaimSound(); } catch {}
-        Swal.fire({
-          title: "Ulasan Berhasil Terbit!",
-          text: data.message || "Terima kasih atas ulasan Anda! Bonus +10 RyPoints telah masuk ke dompet Anda.",
-          icon: "success",
-          confirmButtonColor: "#0066cc",
-        });
+        setSentVoucher(normalizeVoucher(data));
+        setSent(true);
         setComment("");
         setImages([]);
-        onClose();
         if (onReviewSubmitted) onReviewSubmitted(data.review);
       } else {
         Swal.fire({
@@ -116,6 +135,60 @@ export function WriteReviewModal({
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
       <div className="relative w-full max-w-md bg-canvas rounded-3xl border border-hairline shadow-2xl overflow-hidden flex flex-col">
+        {sent ? (
+          <div className="p-6 space-y-4 text-center">
+            <div className="w-14 h-14 mx-auto rounded-full bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+              <svg className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="m5 13 4 4L19 7" />
+              </svg>
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-extrabold text-base text-ink">Ulasan terkirim</h3>
+              <p className="text-xs text-ink-muted">Terima kasih! Bonus +10 RyPoints sudah masuk ke dompet Anda.</p>
+            </div>
+
+            {sentVoucher ? (
+              <div className="rounded-2xl border-2 border-dashed border-primary/50 bg-primary/5 p-4 text-left space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black tracking-wide text-primary uppercase">Voucher hadiah ulasan</span>
+                  <span className="text-base font-black text-ink">{rupiah(sentVoucher.value)}</span>
+                </div>
+                <p className="text-[11px] text-ink leading-snug">
+                  Voucher {rupiah(sentVoucher.value)} untuk order berikutnya
+                  {sentVoucher.minOrder > 0 ? ` (min. transaksi ${rupiah(sentVoucher.minOrder)})` : ""}, berlaku 30 hari.
+                </p>
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-primary/20">
+                  {sentVoucher.code ? (
+                    <span className="font-mono text-[11px] font-bold text-ink bg-canvas border border-hairline rounded-md px-2 py-0.5">{sentVoucher.code}</span>
+                  ) : <span />}
+                  <span className="text-[10px] text-ink-muted">Hanya untuk Add Roamer</span>
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] text-ink-muted leading-snug">
+                Voucher ulasan belum bisa diterbitkan untuk paket ini. Hubungi admin kalau Anda merasa ini keliru.
+              </p>
+            )}
+
+            <div className="flex flex-col gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => { onClose(); setSent(false); setSentVoucher(null); router.push("/vouchers"); }}
+                className="w-full h-11 rounded-2xl bg-primary text-white font-black text-xs shadow-md transition-transform btn-press"
+              >
+                Lihat Voucher
+              </button>
+              <button
+                type="button"
+                onClick={() => { onClose(); setSent(false); setSentVoucher(null); }}
+                className="w-full h-9 rounded-2xl border border-hairline text-ink-muted font-bold text-[11px]"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Header */}
         <div className="p-4 bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 text-amber-950 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -222,6 +295,8 @@ export function WriteReviewModal({
             {submitting ? "Mengirim Ulasan..." : "Kirim Ulasan & Klaim +10 RyPoints"}
           </button>
         </form>
+        </>
+        )}
       </div>
     </div>
   );

@@ -50,6 +50,40 @@ export default function AdminImeiPage() {
 
   // IMEI Packages
   const [imeiPackages, setImeiPackages] = useState<any[]>([]);
+  // Harga modal per paket (aturan backend: untung < Rp20.000 → voucher ulasan tidak terbit)
+  const [modalDraft, setModalDraft] = useState<Record<string, string>>({});
+  const [savingModalId, setSavingModalId] = useState<string | null>(null);
+
+  const saveModalPrice = async (pkg: any) => {
+    const current = modalDraft[pkg.id] !== undefined
+      ? modalDraft[pkg.id]
+      : String(pkg.modal_price ?? pkg.modalPrice ?? "");
+    const clean = current.replace(/[^0-9]/g, "");
+    setSavingModalId(pkg.id);
+    try {
+      const res = await fetch(`/api/admin/imei-packages/${pkg.id}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ modalPrice: clean === "" ? null : Number(clean) }),
+      });
+      const d = await safeJson(res);
+      if (res.ok && d?.status) {
+        setModalDraft((prev) => {
+          const next = { ...prev };
+          delete next[pkg.id];
+          return next;
+        });
+        loadData();
+      } else {
+        Swal.fire({ title: "Gagal Menyimpan", text: d?.message || "Harga modal tidak tersimpan.", icon: "error" });
+      }
+    } catch (e) {
+      Swal.fire({ title: "Error", text: "Gagal menghubungi server.", icon: "error" });
+    } finally {
+      setSavingModalId(null);
+    }
+  };
   const [newImeiPkg, setNewImeiPkg] = useState<{
     duration: string;
     allowed_speeds: string[];
@@ -164,7 +198,9 @@ export default function AdminImeiPage() {
       const [pricingRes, statusRes, imeiRes, ceirSvcRes, dispRes, ceirPriceRes, ceirMaintRes] = await Promise.all([
         fetch("/api/manual-services-pricing", { credentials: "include" }).catch(() => null),
         fetch("/api/admin/imei-service-status", { credentials: "include" }).catch(() => null),
-        fetch("/api/imei-packages?all=true", { credentials: "include" }).catch(() => null),
+        fetch("/api/admin/imei-packages", { credentials: "include" })
+          .then((r) => (r.ok ? r : fetch("/api/imei-packages?all=true", { credentials: "include" })))
+          .catch(() => null),
         fetch("/api/admin/ceirgo-services", { credentials: "include" }).catch(() => null),
         fetch("/api/admin/ceirgo-display-settings", { credentials: "include" }).catch(() => null),
         fetch("/api/admin/ceirgo-pricing", { credentials: "include" }).catch(() => null),
@@ -858,6 +894,49 @@ export default function AdminImeiPage() {
                               </span>
                             </div>
                           )}
+
+                          {(() => {
+                            const sellPrices = Object.entries(spPrices || {})
+                              .filter(([k, v]) => !k.startsWith("wholesale_") && typeof v !== "boolean" && Number(v) > 0)
+                              .map(([, v]) => Number(v));
+                            const sellPrice = sellPrices.length ? Math.min(...sellPrices) : Number(pkg.price || 0);
+                            const draftVal = modalDraft[pkg.id] !== undefined ? modalDraft[pkg.id] : String(pkg.modal_price ?? pkg.modalPrice ?? "");
+                            const modalNum = Number(draftVal.replace(/[^0-9]/g, ""));
+                            const profit = draftVal === "" ? null : sellPrice - modalNum;
+                            const lowMargin = profit !== null && profit < 20000;
+                            return (
+                              <div className="mt-2 pt-2 border-t border-hairline space-y-1">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-[10px] font-bold text-ink-muted">Harga modal</span>
+                                    <span className="text-[10px] text-ink-muted">Rp</span>
+                                    <input
+                                      inputMode="numeric"
+                                      value={draftVal}
+                                      onChange={(e) => setModalDraft((prev) => ({ ...prev, [pkg.id]: e.target.value.replace(/[^0-9]/g, "") }))}
+                                      onKeyDown={(e) => { if (e.key === "Enter") saveModalPrice(pkg); }}
+                                      placeholder="belum diisi"
+                                      className="w-20 px-2 py-1 rounded-lg border border-hairline bg-canvas text-[11px] font-bold text-ink outline-none focus:border-primary"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => saveModalPrice(pkg)}
+                                      disabled={savingModalId === pkg.id || (pkg.modal_price ?? pkg.modalPrice ?? "") === (draftVal === "" ? "" : Number(draftVal))}
+                                      className="px-2 py-1 rounded-lg bg-primary/10 text-primary text-[10px] font-bold border border-primary/30 disabled:opacity-40"
+                                    >
+                                      {savingModalId === pkg.id ? "Menyimpan…" : "Simpan"}
+                                    </button>
+                                  </div>
+                                  <span className={`text-[10px] font-bold ${profit === null ? "text-ink-muted" : lowMargin ? "text-amber-600" : "text-emerald-600"}`}>
+                                    {profit === null ? "Untung: —" : `Untung Rp ${profit.toLocaleString("id-ID")}`}
+                                  </span>
+                                </div>
+                                <p className="text-[9px] leading-snug text-ink-muted">
+                                  Kalau untung di bawah Rp20.000, voucher ulasan Rp5.000 tidak diterbitkan.
+                                </p>
+                              </div>
+                            );
+                          })()}
                         </div>
 
                         <div className="flex items-center gap-1">
