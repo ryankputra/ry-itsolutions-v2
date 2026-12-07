@@ -664,21 +664,27 @@ function UnblockImeiContent() {
     }
   };
 
-  const allowedSpeedsForPkg: string[] = (() => {
-    if (!selectedPkg) return ['fast', 'semi', 'slow'];
-    if (Object.keys(pkgSpeedPrices).length > 0) {
-      const activeKeys = Object.keys(pkgSpeedPrices).filter(k => Number(pkgSpeedPrices[k]) > 0);
-      if (activeKeys.length > 0) return activeKeys;
+  const getPkgSpeedIds = (pkg: any): string[] => {
+    if (!pkg) return ['fast', 'semi', 'slow'];
+    let sp: any = {};
+    if (pkg.speed_prices) {
+      try {
+        sp = typeof pkg.speed_prices === 'string' ? JSON.parse(pkg.speed_prices) : pkg.speed_prices;
+      } catch (e) {}
     }
-    if (!selectedPkg.allowed_speeds) return ['fast', 'semi', 'slow'];
+    const keys = Object.keys(sp || {}).filter(k => !k.startsWith('wholesale_') && typeof sp[k] !== 'boolean' && Number(sp[k]) > 0);
+    if (keys.length > 0) return keys;
+    if (!pkg.allowed_speeds) return ['fast', 'semi', 'slow'];
     try {
-      const parsed = typeof selectedPkg.allowed_speeds === 'string'
-        ? JSON.parse(selectedPkg.allowed_speeds)
-        : selectedPkg.allowed_speeds;
+      const parsed = typeof pkg.allowed_speeds === 'string'
+        ? JSON.parse(pkg.allowed_speeds)
+        : pkg.allowed_speeds;
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
     } catch (e) {}
     return ['fast', 'semi', 'slow'];
-  })();
+  };
+
+  const allowedSpeedsForPkg: string[] = getPkgSpeedIds(selectedPkg);
 
   // Check current WIB (Asia/Jakarta) time cutoff (Default: 15:00 WIB or dynamic from settings)
   const cutoffTimeStr = (speedPricing?.rivera_slow_cutoff_time || '15:00').replace('.', ':');
@@ -705,48 +711,51 @@ function UnblockImeiContent() {
     }
   })();
 
-  const speedOptions = [
+  const speedDefs = [
     { id: 'fast', key: 'imei_speed_fast', label: 'Fast (Super Express)', defaultRange: '0 - 3 Jam Proses' },
     { id: 'semi', key: 'imei_speed_semi', label: 'Semi Fast (Express)', defaultRange: '2 - 6 Jam Proses Kerja' },
     { id: 'slow', key: 'imei_speed_slow', label: 'Slow (Reguler)', defaultRange: `Max kirim ${cutoffTimeStr} WIB, selesai max 00:00 WIB` }
-  ]
-    .filter(opt => {
-      if (!allowedSpeedsForPkg.includes(opt.id)) return false;
-      const status = speedPricing ? speedPricing[`${opt.key}_status`] : null;
-      return status !== 'hidden';
-    })
-    .map(opt => {
-      const hasSpecificPrice = pkgSpeedPrices[opt.id] !== undefined && Number(pkgSpeedPrices[opt.id]) > 0;
-      const displayPrice = hasSpecificPrice
-        ? Number(pkgSpeedPrices[opt.id])
-        : ((speedPricing && parseInt(speedPricing[opt.key])) || 0);
+  ].map(opt => {
+    const hasSpecificPrice = pkgSpeedPrices[opt.id] !== undefined && Number(pkgSpeedPrices[opt.id]) > 0;
+    const displayPrice = hasSpecificPrice
+      ? Number(pkgSpeedPrices[opt.id])
+      : ((speedPricing && parseInt(speedPricing[opt.key])) || 0);
 
-      const rawRange = (speedPricing && speedPricing[`${opt.key}_range`]) || opt.defaultRange;
-      const formattedRange = opt.id === 'slow' && (!rawRange || rawRange.includes('14:00') || rawRange.includes('Max kirim'))
-        ? `Max kirim ${cutoffTimeStr} WIB, selesai max 00:00 WIB`
-        : rawRange;
+    const rawRange = (speedPricing && speedPricing[`${opt.key}_range`]) || opt.defaultRange;
+    const formattedRange = opt.id === 'slow' && (!rawRange || rawRange.includes('14:00') || rawRange.includes('Max kirim'))
+      ? `Max kirim ${cutoffTimeStr} WIB, selesai max 00:00 WIB`
+      : rawRange;
 
-      const isMaintenance = speedPricing ? speedPricing[`${opt.key}_status`] === 'maintenance' : false;
-      let maintenanceText = '';
-      if (isMaintenance) {
-        const until = speedPricing && speedPricing[`${opt.key}_maintenance_until`]
-          ? new Date(speedPricing[`${opt.key}_maintenance_until`]).getTime()
-          : NaN;
-        maintenanceText = (!isNaN(until) && until > Date.now())
-          ? `Estimasi tersedia kembali ${new Date(until).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} WIB`
-          : 'Estimasi waktu belum dapat ditentukan';
-      }
+    const status = speedPricing ? String(speedPricing[`${opt.key}_status`] || '') : '';
+    const isMaintenance = status === 'maintenance';
+    let maintenanceText = '';
+    if (isMaintenance) {
+      const until = speedPricing && speedPricing[`${opt.key}_maintenance_until`]
+        ? new Date(speedPricing[`${opt.key}_maintenance_until`]).getTime()
+        : NaN;
+      maintenanceText = (!isNaN(until) && until > Date.now())
+        ? `Estimasi tersedia kembali ${new Date(until).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} WIB`
+        : 'Estimasi waktu belum dapat ditentukan';
+    }
 
-      return {
-        id: opt.id,
-        label: opt.label,
-        rangeText: formattedRange,
-        isSpecificPrice: hasSpecificPrice,
-        price: displayPrice,
-        isMaintenance,
-        maintenanceText
-      };
-    });
+    return {
+      id: opt.id,
+      label: opt.label,
+      rangeText: formattedRange,
+      status,
+      isSpecificPrice: hasSpecificPrice,
+      price: displayPrice,
+      isMaintenance,
+      maintenanceText
+    };
+  });
+
+  // Rentang waktu kecepatan tertentu — dipakai kartu paket, karena tiap paket punya kecepatannya sendiri
+  const speedRangeOf = (id: string) => String(speedDefs.find(s => s.id === id)?.rangeText || '').split(',')[0].trim();
+
+  const speedOptions = speedDefs.filter(
+    opt => allowedSpeedsForPkg.includes(opt.id) && opt.status !== 'hidden'
+  );
 
   useEffect(() => {
     if (speedOptions.length > 0) {
@@ -1115,7 +1124,13 @@ function UnblockImeiContent() {
                           : idx % 3 === 1
                           ? "from-indigo-500 to-blue-600"
                           : "from-amber-500 to-orange-600";
-                        const speedRangeChip = String(speedOptions.find(s => s.id === selectedSpeed)?.rangeText || "").split(",")[0];
+                        const speedRangeChip = (() => {
+                          const ownSpeed = getPkgSpeedIds(opt).find(id => {
+                            const s = speedDefs.find(x => x.id === id);
+                            return !!s && s.status !== 'hidden';
+                          });
+                          return ownSpeed ? speedRangeOf(ownSpeed) : "";
+                        })();
 
                         return (
                           <div
@@ -1238,7 +1253,7 @@ function UnblockImeiContent() {
                   {[
                     { label: "Garansi resmi", icon: "M9 12.75L11.25 15 15 9.75" },
                     { label: "Semua operator", icon: "M8.25 3v1.5M4.5 8.25H3m18 0h-1.5M4.5 12H3m18 0h-1.5m-15 3.75H3m18 0h-1.5M8.25 19.5V21M12 3v1.5m0 15V21m3.75-18v1.5m0 15V21m-9-1.5h10.5a2.25 2.25 0 002.25-2.25V6.75a2.25 2.25 0 00-2.25-2.25H6.75A2.25 2.25 0 004.5 6.75v10.5a2.25 2.25 0 002.25 2.25zm.75-12h9v9h-9v-9z" },
-                    { label: "Proses 0 - 3 Jam", icon: "M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" }
+                    { label: "Nota transaksi", icon: "M9 12h6m-6 4h3m6-8.25V6a2.25 2.25 0 00-2.25-2.25H6.75A2.25 2.25 0 004.5 6v12a2.25 2.25 0 002.25 2.25h10.5A2.25 2.25 0 0019.5 18V9.75L15.75 6z" }
                   ].map((b) => (
                     <div key={b.label} className="rounded-xl border border-hairline bg-parchment/60 px-2 py-2 flex flex-col items-center gap-1 text-center">
                       <svg className="w-4 h-4 text-primary" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
