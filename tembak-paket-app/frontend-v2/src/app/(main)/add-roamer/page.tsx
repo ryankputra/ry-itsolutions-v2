@@ -145,7 +145,9 @@ function UnblockImeiContent() {
         const visiblePkgs = pkgData.data.filter((p: any) => p && p.isVisible !== false);
         setPackages(visiblePkgs);
         if (visiblePkgs.length > 0 && !selectedPkgId) {
-          setSelectedPkgId(visiblePkgs[0].id);
+          // Paket yang sedang tutup jangan dipilih otomatis (gaya toko: stok habis tak bisa dibeli).
+          const firstOpen = visiblePkgs.find((p: any) => p && p.is_open_now !== false);
+          setSelectedPkgId((firstOpen || visiblePkgs[0]).id);
         }
       }
       if (prcData?.status && prcData.data) setSpeedPricing(prcData.data);
@@ -317,6 +319,16 @@ function UnblockImeiContent() {
         title: "Pilih Paket Masa Aktif",
         text: "Silakan pilih salah satu paket masa aktif (1 Bulan atau 3 Bulan) untuk melanjutkan.",
         icon: "warning",
+        confirmButtonColor: "#0071e3",
+      });
+      return false;
+    }
+    const pkgNow = uniquePackages.find(p => p && p.id === selectedPkgId) || safePackages.find(p => p && p.id === selectedPkgId);
+    if (pkgNow && pkgNow.is_open_now === false) {
+      Swal.fire({
+        title: "Paket Sedang Tutup",
+        text: `Paket ${pkgNow.duration} dibuka pukul ${String(pkgNow.open_hour ?? 0).padStart(2, '0')}:00 WIB. Silakan pilih paket yang sedang buka.`,
+        icon: "info",
         confirmButtonColor: "#0071e3",
       });
       return false;
@@ -1038,6 +1050,33 @@ function UnblockImeiContent() {
                   </span>
                 </div>
 
+                {/* Strip voucher gaya e-commerce */}
+                {publicCoupons.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowVoucherModal(true)}
+                    className="w-full flex items-center gap-2 p-2 rounded-2xl border border-dashed border-primary/40 bg-primary/5 hover:bg-primary/10 transition-colors text-left btn-press"
+                  >
+                    <span className="w-7 h-7 rounded-lg bg-primary text-white flex items-center justify-center shrink-0">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 010 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 010-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375z" />
+                      </svg>
+                    </span>
+                    <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto">
+                      {publicCoupons.slice(0, 3).map((c) => (
+                        <span key={c.id} className="shrink-0 px-2 py-1 rounded-lg bg-canvas border border-hairline text-[10px] font-black text-primary">
+                          {c.discount_type === 'percent'
+                            ? `${c.discount_value}%`
+                            : `Rp ${Number(c.discount_value || 0).toLocaleString('id-ID')}`}
+                          <span className="text-ink-muted font-semibold"> min {Number(c.min_order_amount || 0).toLocaleString('id-ID')}</span>
+                        </span>
+                      ))}
+                      <span className="shrink-0 text-[10px] font-bold text-ink-muted">Klaim dulu, pakai di langkah 3</span>
+                    </div>
+                    <span className="shrink-0 text-[10px] font-black text-primary underline">Lihat</span>
+                  </button>
+                )}
+
                 {/* Package Cards Grid */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
@@ -1045,11 +1084,11 @@ function UnblockImeiContent() {
                     <span className="text-[11px] text-primary font-semibold">100% Bergaransi Resmi</span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
                     {loading ? (
-                      <p className="text-xs text-ink-muted col-span-3">Memuat pilihan paket...</p>
+                      <p className="text-xs text-ink-muted col-span-2 md:col-span-3">Memuat pilihan paket...</p>
                     ) : safePackages.length === 0 ? (
-                      <p className="text-xs text-ink-muted col-span-3">Belum ada pilihan paket yang aktif.</p>
+                      <p className="text-xs text-ink-muted col-span-2 md:col-span-3">Belum ada pilihan paket yang aktif.</p>
                     ) : (
                       uniquePackages.map((opt, idx) => {
                         const isClosed = opt.is_open_now === false;
@@ -1091,7 +1130,7 @@ function UnblockImeiContent() {
                             }`}
                           >
                             {/* Foto / ilustrasi produk */}
-                            <div className={`relative h-24 bg-gradient-to-br ${isClosed ? "from-slate-400 to-slate-500" : tileGrad} px-3 py-2.5 flex flex-col justify-between overflow-hidden`}>
+                            <div className={`relative h-20 sm:h-24 bg-gradient-to-br ${isClosed ? "from-slate-400 to-slate-500" : tileGrad} px-3 py-2.5 flex flex-col justify-between overflow-hidden`}>
                               <div className="absolute -right-5 -bottom-7 w-24 h-24 rounded-full bg-white/10" />
                               <div className="absolute -left-6 -top-8 w-16 h-16 rounded-full bg-black/10" />
                               <div className="relative flex items-start justify-between gap-1">
@@ -1109,7 +1148,7 @@ function UnblockImeiContent() {
                               <div className="relative flex items-end justify-between gap-2">
                                 <div className="text-white min-w-0">
                                   <p className="text-[8px] font-bold uppercase tracking-widest opacity-80">Masa aktif</p>
-                                  <p className="font-black text-xl leading-tight drop-shadow-sm truncate">{opt.duration}</p>
+                                  <p className="font-black text-lg sm:text-xl leading-tight drop-shadow-sm truncate">{opt.duration}</p>
                                 </div>
                                 <svg className="w-8 h-8 text-white/70 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.7} viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
@@ -1164,7 +1203,7 @@ function UnblockImeiContent() {
                                     Hemat 20rb
                                   </span>
                                 </div>
-                                <p className="font-black text-lg text-ink leading-tight">
+                                <p className="font-black text-base sm:text-lg text-ink leading-tight">
                                   Rp {activeCardPrice.toLocaleString("id-ID")}
                                   <span className="text-[9px] font-semibold text-ink-muted ml-1">/ IMEI</span>
                                 </p>
@@ -1178,7 +1217,7 @@ function UnblockImeiContent() {
                                   ? "bg-primary text-white"
                                   : "bg-primary/10 text-primary"
                               }`}>
-                                {isClosed ? "Sedang Tutup" : isSelected ? "✓ Dipilih" : "Pilih Paket"}
+                                {isClosed ? "Sedang Tutup" : isSelected ? "✓ Dipilih" : "Pesan Sekarang"}
                               </div>
 
                               {optSp.wholesale_enabled && (
@@ -1192,6 +1231,22 @@ function UnblockImeiContent() {
                       })
                     )}
                   </div>
+                </div>
+
+                {/* Jaminan gaya toko */}
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  {[
+                    { label: "Garansi resmi", icon: "M9 12.75L11.25 15 15 9.75" },
+                    { label: "Semua operator", icon: "M8.25 3v1.5M4.5 8.25H3m18 0h-1.5M4.5 12H3m18 0h-1.5m-15 3.75H3m18 0h-1.5M8.25 19.5V21M12 3v1.5m0 15V21m3.75-18v1.5m0 15V21m-9-1.5h10.5a2.25 2.25 0 002.25-2.25V6.75a2.25 2.25 0 00-2.25-2.25H6.75A2.25 2.25 0 004.5 6.75v10.5a2.25 2.25 0 002.25 2.25zm.75-12h9v9h-9v-9z" },
+                    { label: "Proses 0 - 3 Jam", icon: "M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" }
+                  ].map((b) => (
+                    <div key={b.label} className="rounded-xl border border-hairline bg-parchment/60 px-2 py-2 flex flex-col items-center gap-1 text-center">
+                      <svg className="w-4 h-4 text-primary" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" d={b.icon} />
+                      </svg>
+                      <span className="text-[9px] sm:text-[10px] font-bold text-ink-muted leading-tight">{b.label}</span>
+                    </div>
+                  ))}
                 </div>
 
                 {/* Speed Process Options */}
