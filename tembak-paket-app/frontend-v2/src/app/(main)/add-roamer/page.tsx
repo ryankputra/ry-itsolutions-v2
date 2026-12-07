@@ -1307,9 +1307,9 @@ function UnblockImeiContent() {
                             <span className={`text-xs font-black shrink-0 ${opt.isMaintenance ? "text-ink-muted" : "text-primary"}`}>
                               {opt.isMaintenance
                                 ? "—"
-                                : opt.isSpecificPrice
+                                : opt.isSpecificPrice && Number(opt.price) !== Number(selectedPkg?.price)
                                 ? `Rp ${Number(opt.price).toLocaleString("id-ID")}`
-                                : opt.price === 0
+                                : opt.price === 0 || Number(opt.price) === Number(selectedPkg?.price)
                                 ? "Termasuk"
                                 : `+Rp ${Number(opt.price).toLocaleString("id-ID")}`}
                             </span>
