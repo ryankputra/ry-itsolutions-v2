@@ -100,6 +100,24 @@ export default function AdminBroadcastPage() {
 
     if (!confirmRes.isConfirmed) return;
 
+    // Cegah tumpukan broadcast kembar: server menyimpan satu baris pengumuman per kiriman,
+    // jadi isi pesan yang sama persis sebaiknya tidak dikirim ulang.
+    const normalize = (s: string) => String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+    const isiPesan = normalize(broadcastData.message);
+    const sudahAda = webBroadcasts.find((b) => normalize(b.message).includes(isiPesan));
+    if (sudahAda) {
+      const dup = await Swal.fire({
+        title: "Broadcast Serupa Sudah Ada",
+        text: "Isi pesan ini sudah tampil di daftar broadcast in-app. Kirim lagi hanya kalau memang ingin mengulang pengumuman yang sama.",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Tetap Kirim",
+        cancelButtonText: "Batal",
+        confirmButtonColor: "#ef4444",
+      });
+      if (!dup.isConfirmed) return;
+    }
+
     setBroadcasting(true);
     try {
       const res = await fetch("/api/admin/broadcast", {
