@@ -20,6 +20,7 @@ import {
   Palette,
   Settings,
   MessageSquare,
+  ScanBarcode,
   Activity,
   ChevronDown,
   ChevronLeft,
@@ -38,7 +39,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const adminNavItems = [
     { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
     { href: "/admin/orders", label: "Antrean Pesanan", icon: Clock },
-    { href: "/admin/imei", label: "Layanan IMEI & CEIR", icon: Smartphone },
+    { href: "/admin/imei", label: "Add Roamer", icon: Smartphone },
+    { href: "/admin/ceir", label: "Layanan CEIR", icon: ScanBarcode },
     { href: "/admin/users", label: "Kelola Pengguna", icon: Users },
     { href: "/admin/packages", label: "Paket Kuota", icon: Package },
     { href: "/admin/tickets", label: "Pusat Bantuan CS", icon: Headphones },
