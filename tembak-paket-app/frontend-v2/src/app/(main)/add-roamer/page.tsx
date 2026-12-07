@@ -54,6 +54,15 @@ function PackageCountdown({ openHour }: { openHour: number }) {
   return <span className="font-mono text-[9px] font-bold">{timeLeft}</span>;
 }
 
+// Jumlah pembelian per paket. Server boleh mengirim dengan salah satu nama kunci ini;
+// kalau belum ada / 0, angka disembunyikan (bukan menampilkan "0x dibeli").
+function getSoldCount(pkg: any): number {
+  const raw = pkg?.sold_count ?? pkg?.soldCount ?? pkg?.purchase_count ?? pkg?.purchaseCount
+    ?? pkg?.total_sold ?? pkg?.totalSold ?? pkg?.order_count ?? pkg?.orderCount;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
 function UnblockImeiContent() {
   const { user, addToCart, updateBalance } = useApp();
   const router = useRouter();
@@ -673,7 +682,7 @@ function UnblockImeiContent() {
   })();
 
   const speedOptions = [
-    { id: 'fast', key: 'imei_speed_fast', label: 'Fast (Super Express)', defaultRange: '30 Menit - 2 Jam Proses' },
+    { id: 'fast', key: 'imei_speed_fast', label: 'Fast (Super Express)', defaultRange: '0 - 3 Jam Proses' },
     { id: 'semi', key: 'imei_speed_semi', label: 'Semi Fast (Express)', defaultRange: '2 - 6 Jam Proses Kerja' },
     { id: 'slow', key: 'imei_speed_slow', label: 'Slow (Reguler)', defaultRange: `Max kirim ${cutoffTimeStr} WIB, selesai max 00:00 WIB` }
   ]
@@ -1021,6 +1030,7 @@ function UnblockImeiContent() {
                           .filter(([k, v]) => !k.startsWith("wholesale_") && typeof v !== "boolean" && Number(v) >= 1000)
                           .map(([, v]) => Number(v));
                         const lowestPrice = validSpPrices.length > 0 ? Math.min(...validSpPrices) : Number(opt.price || 0);
+                        const soldCount = getSoldCount(opt);
                         const activeCardPrice = isSelected && selectedSpeed && optSp[selectedSpeed] && Number(optSp[selectedSpeed]) >= 1000
                           ? Number(optSp[selectedSpeed])
                           : lowestPrice;
@@ -1076,6 +1086,14 @@ function UnblockImeiContent() {
                               <span className="text-[10px] text-ink-muted block mt-0.5">
                                 {opt.description || `Garansi Sinyal Penuh ${opt.duration}`}
                               </span>
+                              {soldCount > 0 && (
+                                <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-bold text-ink-muted">
+                                  <svg className="w-3 h-3 opacity-70" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007z" />
+                                  </svg>
+                                  {soldCount.toLocaleString("id-ID")}× dibeli
+                                </span>
+                              )}
                             </div>
 
                             {/* Footer card info */}
