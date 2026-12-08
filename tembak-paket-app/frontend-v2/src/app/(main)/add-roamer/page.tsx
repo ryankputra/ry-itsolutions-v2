@@ -63,6 +63,22 @@ function getSoldCount(pkg: any): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 }
 
+// Harga normal (coret) hanya dipakai kalau benar-benar diisi di pengaturan admin
+// dan lebih tinggi dari harga jual. Kosong / tidak masuk akal → tidak ditampilkan.
+function getOriginalPrice(pkg: any, sellPrice: number): number {
+  const raw = pkg?.original_price ?? pkg?.originalPrice;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 && n > Number(sellPrice || 0) ? n : 0;
+}
+
+// Gambar produk dari pengaturan admin (URL http(s) atau path statis repo).
+function getPackageImage(pkg: any): string {
+  const raw = pkg?.image_url ?? pkg?.imageUrl;
+  const s = typeof raw === "string" ? raw.trim() : "";
+  if (!s) return "";
+  return /^https?:\/\//i.test(s) || s.startsWith("/") ? s : "";
+}
+
 function UnblockImeiContent() {
   const { user, addToCart, updateBalance } = useApp();
   const router = useRouter();
@@ -1118,6 +1134,13 @@ function UnblockImeiContent() {
                         const activeCardPrice = isSelected && selectedSpeed && optSp[selectedSpeed] && Number(optSp[selectedSpeed]) >= 1000
                           ? Number(optSp[selectedSpeed])
                           : lowestPrice;
+                        // Harga coret & label hemat hanya dari data nyata di paket.
+                        const cardOriginalPrice = getOriginalPrice(opt, activeCardPrice);
+                        const cardDiscountPct = cardOriginalPrice
+                          ? Math.round(((cardOriginalPrice - activeCardPrice) / cardOriginalPrice) * 100)
+                          : 0;
+                        const cardSaving = cardOriginalPrice ? cardOriginalPrice - activeCardPrice : 0;
+                        const cardImage = getPackageImage(opt);
 
                         const tileGrad = idx % 3 === 0
                           ? "from-emerald-500 to-teal-600"
@@ -1145,9 +1168,24 @@ function UnblockImeiContent() {
                             }`}
                           >
                             {/* Foto / ilustrasi produk */}
-                            <div className={`relative h-20 sm:h-24 bg-gradient-to-br ${isClosed ? "from-slate-400 to-slate-500" : tileGrad} px-3 py-2.5 flex flex-col justify-between overflow-hidden`}>
-                              <div className="absolute -right-5 -bottom-7 w-24 h-24 rounded-full bg-white/10" />
-                              <div className="absolute -left-6 -top-8 w-16 h-16 rounded-full bg-black/10" />
+                            <div className={`relative h-20 sm:h-24 ${cardImage ? "bg-slate-800" : `bg-gradient-to-br ${isClosed ? "from-slate-400 to-slate-500" : tileGrad}`} px-3 py-2.5 flex flex-col justify-between overflow-hidden`}>
+                              {cardImage ? (
+                                <>
+                                  <img
+                                    src={cardImage}
+                                    alt={`Ilustrasi ${opt.duration}`}
+                                    loading="lazy"
+                                    className="absolute inset-0 w-full h-full object-cover"
+                                  />
+                                  {/* Lapisan gelap supaya badge & tulisan tetap terbaca di atas foto */}
+                                  <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-black/35" />
+                                </>
+                              ) : (
+                                <>
+                                  <div className="absolute -right-5 -bottom-7 w-24 h-24 rounded-full bg-white/10" />
+                                  <div className="absolute -left-6 -top-8 w-16 h-16 rounded-full bg-black/10" />
+                                </>
+                              )}
                               <div className="relative flex items-start justify-between gap-1">
                                 <span className="px-2 py-0.5 rounded-full bg-white/25 text-white text-[8px] font-black uppercase tracking-wider backdrop-blur-xs">
                                   {isClosed ? "Tutup" : isBestSeller ? "Terlaris" : "Garansi Resmi"}
@@ -1210,14 +1248,24 @@ function UnblockImeiContent() {
 
                               {/* Harga */}
                               <div className="mt-auto pt-2.5">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-[10px] text-ink-muted line-through">
-                                    Rp {(activeCardPrice + 20000).toLocaleString("id-ID")}
-                                  </span>
-                                  <span className="text-[9px] font-black text-rose-600 dark:text-rose-400 bg-rose-500/10 px-1.5 py-0.5 rounded">
-                                    Hemat 20rb
-                                  </span>
-                                </div>
+                                {cardOriginalPrice > 0 && (
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="text-[9px] font-bold uppercase tracking-wider text-ink-muted">Harga normal</span>
+                                    <span className="text-[10px] text-ink-muted line-through">
+                                      Rp {cardOriginalPrice.toLocaleString("id-ID")}
+                                    </span>
+                                    {cardDiscountPct > 0 && (
+                                      <span className="text-[9px] font-black text-rose-600 dark:text-rose-400 bg-rose-500/10 px-1.5 py-0.5 rounded">
+                                        -{cardDiscountPct}%
+                                      </span>
+                                    )}
+                                    {cardSaving > 0 && (
+                                      <span className="text-[9px] font-bold text-emerald-700 dark:text-emerald-400">
+                                        Hemat Rp {cardSaving.toLocaleString("id-ID")}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
                                 <p className="font-black text-base sm:text-lg text-ink leading-tight">
                                   Rp {activeCardPrice.toLocaleString("id-ID")}
                                   <span className="text-[9px] font-semibold text-ink-muted ml-1">/ IMEI</span>

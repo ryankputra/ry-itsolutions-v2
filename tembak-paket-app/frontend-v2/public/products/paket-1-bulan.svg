@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" role="img" aria-label="Ilustrasi paket 1 bulan">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="62%">
+      <stop offset="0" stop-color="#16243a"/>
+      <stop offset="0.65" stop-color="#0d1626"/>
+      <stop offset="1" stop-color="#080d18"/>
+    </radialGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a4457"/>
+      <stop offset="0.5" stop-color="#222b3c"/>
+      <stop offset="1" stop-color="#141a27"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#2b6cf6"/>
+      <stop offset="0.55" stop-color="#1b3fa8"/>
+      <stop offset="1" stop-color="#0f1c3d"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7db2ff"/>
+      <stop offset="1" stop-color="#2b6cf6"/>
+    </linearGradient>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="18" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="800" height="800" fill="url(#bg)"/>
+  <g opacity="0.5" stroke="#2b6cf6" stroke-width="2" fill="none">
+    <path d="M120 430a280 280 0 0 1 560 0" opacity="0.18"/>
+    <path d="M175 430a225 225 0 0 1 450 0" opacity="0.28"/>
+    <path d="M230 430a170 170 0 0 1 340 0" opacity="0.4"/>
+  </g>
+  <ellipse cx="400" cy="660" rx="150" ry="22" fill="#000" opacity="0.45"/>
+  <g transform="rotate(-8 400 400)">
+    <rect x="268" y="176" width="264" height="500" rx="46" fill="url(#body)" stroke="#4a566e" stroke-width="2"/>
+    <rect x="284" y="192" width="232" height="468" rx="36" fill="url(#screen)"/>
+    <rect x="300" y="300" width="200" height="8" rx="4" fill="#fff" opacity="0.28"/>
+    <rect x="300" y="330" width="140" height="8" rx="4" fill="#fff" opacity="0.18"/>
+    <rect x="352" y="212" width="96" height="16" rx="8" fill="#0b1220" opacity="0.9"/>
+    <rect x="496" y="252" width="8" height="46" rx="4" fill="#5a6580"/>
+    <rect x="496" y="312" width="8" height="66" rx="4" fill="#5a6580"/>
+  </g>
+  <circle cx="400" cy="400" r="188" fill="none" stroke="url(#ring)" stroke-width="7" filter="url(#glow)" opacity="0.95"/>
+  <circle cx="588" cy="212" r="10" fill="#7db2ff" filter="url(#glow)"/>
+</svg>

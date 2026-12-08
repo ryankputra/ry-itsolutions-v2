@@ -72,6 +72,18 @@ const SPEED_STATUS_META: Record<string, { label: string; className: string }> = 
   hidden: { label: "Hidden", className: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700" },
 };
 
+// Harga jual terendah paket (dasar validasi harga normal/coret & untung).
+const packageSellPrice = (pkg: any) => {
+  let sp: any = pkg?.speed_prices;
+  if (typeof sp === "string") {
+    try { sp = JSON.parse(sp); } catch { sp = {}; }
+  }
+  const vals = Object.entries(sp || {})
+    .filter(([k, v]) => !k.startsWith("wholesale_") && typeof v !== "boolean" && Number(v) > 0)
+    .map(([, v]) => Number(v));
+  return vals.length ? Math.min(...vals) : Number(pkg?.price || 0);
+};
+
 export default function AdminImeiPage() {
   const [loading, setLoading] = useState(false);
 
@@ -89,6 +101,9 @@ export default function AdminImeiPage() {
   const [imeiPackages, setImeiPackages] = useState<any[]>([]);
   // Harga modal per paket (aturan backend: untung < Rp20.000 → voucher ulasan tidak terbit)
   const [modalDraft, setModalDraft] = useState<Record<string, string>>({});
+  // Harga normal (coret) + foto produk per paket
+  const [origDraft, setOrigDraft] = useState<Record<string, string>>({});
+  const [imageDraft, setImageDraft] = useState<Record<string, string>>({});
   const [savingModalId, setSavingModalId] = useState<string | null>(null);
 
   const saveModalPrice = async (pkg: any) => {
@@ -96,21 +111,50 @@ export default function AdminImeiPage() {
       ? modalDraft[pkg.id]
       : String(pkg.modal_price ?? pkg.modalPrice ?? "");
     const clean = current.replace(/[^0-9]/g, "");
+    const origCurrent = origDraft[pkg.id] !== undefined
+      ? origDraft[pkg.id]
+      : String(pkg.original_price ?? pkg.originalPrice ?? "");
+    const origClean = origCurrent.replace(/[^0-9]/g, "");
+    const imgCurrent = imageDraft[pkg.id] !== undefined
+      ? imageDraft[pkg.id]
+      : String(pkg.image_url ?? pkg.imageUrl ?? "");
+    const imgClean = imgCurrent.trim();
+    const sell = packageSellPrice(pkg);
+
+    if (origClean !== "" && Number(origClean) <= sell) {
+      Swal.fire({
+        title: "Harga Normal Tidak Valid",
+        text: `Harga normal (Rp ${Number(origClean).toLocaleString("id-ID")}) harus lebih tinggi dari harga jual (Rp ${sell.toLocaleString("id-ID")}). Kosongkan kalau tidak ada harga coret.`,
+        icon: "warning",
+      });
+      return;
+    }
+    if (imgClean !== "" && !/^https?:\/\//i.test(imgClean) && !imgClean.startsWith("/")) {
+      Swal.fire({
+        title: "URL Foto Tidak Valid",
+        text: "Isi URL http(s) atau path yang diawali '/', mis. /products/paket-1-bulan.svg",
+        icon: "warning",
+      });
+      return;
+    }
+
     setSavingModalId(pkg.id);
     try {
       const res = await fetch(`/api/admin/imei-packages/${pkg.id}`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ modalPrice: clean === "" ? null : Number(clean) }),
+        body: JSON.stringify({
+          modalPrice: clean === "" ? null : Number(clean),
+          originalPrice: origClean === "" ? null : Number(origClean),
+          imageUrl: imgClean === "" ? null : imgClean,
+        }),
       });
       const d = await safeJson(res);
       if (res.ok && d?.status) {
-        setModalDraft((prev) => {
-          const next = { ...prev };
-          delete next[pkg.id];
-          return next;
-        });
+        setModalDraft((prev) => { const next = { ...prev }; delete next[pkg.id]; return next; });
+        setOrigDraft((prev) => { const next = { ...prev }; delete next[pkg.id]; return next; });
+        setImageDraft((prev) => { const next = { ...prev }; delete next[pkg.id]; return next; });
         loadData();
       } else {
         Swal.fire({ title: "Gagal Menyimpan", text: d?.message || "Harga modal tidak tersimpan.", icon: "error" });
@@ -909,7 +953,7 @@ export default function AdminImeiPage() {
                                     <button
                                       type="button"
                                       onClick={() => saveModalPrice(pkg)}
-                                      disabled={savingModalId === pkg.id || (pkg.modal_price ?? pkg.modalPrice ?? "") === (draftVal === "" ? "" : Number(draftVal))}
+                                      disabled={savingModalId === pkg.id}
                                       className="px-2 py-1 rounded-lg bg-primary/10 text-primary text-[10px] font-bold border border-primary/30 disabled:opacity-40"
                                     >
                                       {savingModalId === pkg.id ? "Menyimpan…" : "Simpan"}
@@ -919,8 +963,59 @@ export default function AdminImeiPage() {
                                     {profit === null ? "Untung: —" : `Untung Rp ${profit.toLocaleString("id-ID")}`}
                                   </span>
                                 </div>
+
+                                {/* Harga normal (coret) — hanya tampil di halaman pembeli kalau lebih tinggi dari harga jual */}
+                                {(() => {
+                                  const origVal = origDraft[pkg.id] !== undefined
+                                    ? origDraft[pkg.id]
+                                    : String(pkg.original_price ?? pkg.originalPrice ?? "");
+                                  const origNum = Number(String(origVal).replace(/[^0-9]/g, ""));
+                                  const tooLow = String(origVal) !== "" && origNum <= sellPrice;
+                                  return (
+                                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="text-[10px] font-bold text-ink-muted">Harga normal (coret)</span>
+                                        <span className="text-[10px] text-ink-muted">Rp</span>
+                                        <input
+                                          inputMode="numeric"
+                                          value={origVal}
+                                          onChange={(e) => setOrigDraft((prev) => ({ ...prev, [pkg.id]: e.target.value.replace(/[^0-9]/g, "") }))}
+                                          onKeyDown={(e) => { if (e.key === "Enter") saveModalPrice(pkg); }}
+                                          placeholder="kosong = tanpa coret"
+                                          className={`w-24 px-2 py-1 rounded-lg border bg-canvas text-[11px] font-bold text-ink outline-none ${tooLow ? "border-rose-400" : "border-hairline focus:border-primary"}`}
+                                        />
+                                      </div>
+                                      <span className={`text-[9px] font-bold ${tooLow ? "text-rose-600" : "text-ink-muted"}`}>
+                                        {tooLow ? `Harus > Rp ${sellPrice.toLocaleString("id-ID")}` : origVal === "" ? "Tanpa harga coret" : `Coret -${Math.round(((origNum - sellPrice) / origNum) * 100)}%`}
+                                      </span>
+                                    </div>
+                                  );
+                                })()}
+
+                                {/* Foto produk */}
+                                {(() => {
+                                  const imgVal = imageDraft[pkg.id] !== undefined
+                                    ? imageDraft[pkg.id]
+                                    : String(pkg.image_url ?? pkg.imageUrl ?? "");
+                                  return (
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="text-[10px] font-bold text-ink-muted shrink-0">Foto produk</span>
+                                      {imgVal ? (
+                                        <img src={imgVal} alt="" className="w-6 h-6 rounded object-cover border border-hairline shrink-0" />
+                                      ) : null}
+                                      <input
+                                        value={imgVal}
+                                        onChange={(e) => setImageDraft((prev) => ({ ...prev, [pkg.id]: e.target.value }))}
+                                        onKeyDown={(e) => { if (e.key === "Enter") saveModalPrice(pkg); }}
+                                        placeholder="/products/paket-1-bulan.svg atau https://…"
+                                        className="flex-1 min-w-0 px-2 py-1 rounded-lg border border-hairline bg-canvas text-[10px] text-ink outline-none focus:border-primary"
+                                      />
+                                    </div>
+                                  );
+                                })()}
+
                                 <p className="text-[9px] leading-snug text-ink-muted">
-                                  Kalau untung di bawah Rp20.000, voucher ulasan Rp5.000 tidak diterbitkan.
+                                  Satu tombol <span className="font-bold">Simpan</span> menyimpan harga modal, harga normal, dan foto. Kalau untung di bawah Rp20.000, voucher ulasan Rp5.000 tidak diterbitkan.
                                 </p>
                               </div>
                             );
