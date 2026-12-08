@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/Input";
 import Swal from "@/lib/sweetalert";
 import { safeJson } from "@/lib/api";
 import { AdminUserActivityModal } from "@/components/admin/AdminUserActivityModal";
-import { Users, RotateCw, Wallet, Coins, FileText, Trash2, Check, X, Search, ShieldAlert, UserCheck } from "lucide-react";
+import { WaOtpPanel } from "@/components/admin/WaOtpPanel";
+import { Users, RotateCw, Wallet, Coins, FileText, Trash2, Check, X, Search, ShieldAlert, ShieldCheck, UserCheck } from "lucide-react";
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<any[]>([]);
@@ -22,6 +23,12 @@ export default function AdminUsersPage() {
   const [balAmount, setBalAmount] = useState("");
   const [selectedCoinUserId, setSelectedCoinUserId] = useState<number | null>(null);
   const [coinAmount, setCoinAmount] = useState("");
+
+  // Verifikasi nomor WA manual (tanpa OTP)
+  const [verifyTargetId, setVerifyTargetId] = useState<number | null>(null);
+  const [verifyPhone, setVerifyPhone] = useState("");
+  const [verifyNote, setVerifyNote] = useState("");
+  const [verifySubmitting, setVerifySubmitting] = useState(false);
 
   // Audit Log Modal
   const [inspectLogUser, setInspectLogUser] = useState<{ id: number; name: string; email: string; role?: string } | null>(null);
@@ -90,6 +97,46 @@ export default function AdminUsersPage() {
       }
     } catch (e) {
       Swal.fire({ title: "Error", text: "Terjadi kesalahan sistem saat update koin." });
+    }
+  };
+
+  const handleVerifyPhone = async (u: any) => {
+    if (!verifyPhone.trim()) {
+      Swal.fire({ title: "Nomor belum diisi", text: "Isi nomor WhatsApp pengguna dulu." });
+      return;
+    }
+
+    const confirm = await Swal.fire({
+      title: "Verifikasi Tanpa OTP?",
+      text: `Nomor ${verifyPhone.trim()} akan langsung ditandai terverifikasi untuk ${u.email} TANPA kode OTP WhatsApp. Ini melewati verifikasi bot — pakai hanya kalau bot bermasalah. Aksi ini tercatat atas nama akun admin Anda.`,
+      showCancelButton: true,
+      confirmButtonText: "Ya, Verifikasi",
+      cancelButtonText: "Batal",
+    });
+    if (!confirm.isConfirmed) return;
+
+    setVerifySubmitting(true);
+    try {
+      const res = await fetch(`/api/admin/users/${u.id}/verify-phone`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: verifyPhone.trim(), note: verifyNote.trim() || undefined }),
+      });
+      const data = await safeJson(res);
+      if (res.ok && data?.status) {
+        Swal.fire({ title: "Nomor Terverifikasi", text: data.message || "Nomor berhasil diverifikasi manual." });
+        setVerifyTargetId(null);
+        setVerifyPhone("");
+        setVerifyNote("");
+        loadUsers();
+      } else {
+        Swal.fire({ title: "Gagal Verifikasi", text: data?.message || `Gagal verifikasi nomor (HTTP ${res.status}).` });
+      }
+    } catch (e: any) {
+      Swal.fire({ title: "Error", text: e?.message || "Terjadi kesalahan jaringan." });
+    } finally {
+      setVerifySubmitting(false);
     }
   };
 
@@ -167,6 +214,8 @@ export default function AdminUsersPage() {
           </Button>
         </div>
       </div>
+
+      <WaOtpPanel />
 
       <Card glass className="p-5 space-y-4">
         {/* Search & Role Filter Bar */}
@@ -275,6 +324,10 @@ export default function AdminUsersPage() {
                   </div>
                   <p className="text-[11px] text-ink-muted">
                     {u.email} {u.phone ? `• ${u.phone}` : ""}
+                  </p>
+                  <p className={`text-[11px] font-semibold flex items-center gap-1 ${u.verifiedPhone ? "text-emerald-600" : "text-amber-600"}`}>
+                    <ShieldCheck className="w-3 h-3 shrink-0" />
+                    {u.verifiedPhone ? `WA terverifikasi: ${u.verifiedPhone}` : "Belum ada nomor WA terverifikasi"}
                   </p>
                   <div className="flex items-center gap-3 text-[11px] font-semibold text-ink pt-0.5 flex-wrap">
                     <span className="flex items-center gap-1">
@@ -395,6 +448,63 @@ export default function AdminUsersPage() {
                       Edit Koin
                     </Button>
                   )}
+
+                  {!u.verifiedPhone &&
+                    (verifyTargetId === u.id ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Input
+                          type="tel"
+                          placeholder="08xxxxxxxxxx"
+                          className="w-36 text-xs h-8"
+                          value={verifyPhone}
+                          onChange={(e) => setVerifyPhone(e.target.value)}
+                        />
+                        <Input
+                          type="text"
+                          placeholder="Alasan (opsional)"
+                          className="w-40 text-xs h-8"
+                          value={verifyNote}
+                          onChange={(e) => setVerifyNote(e.target.value)}
+                        />
+                        <Button
+                          size="sm"
+                          className="text-xs h-8 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                          disabled={verifySubmitting}
+                          onClick={() => handleVerifyPhone(u)}
+                        >
+                          {verifySubmitting ? "Mengirim..." : "Verifikasi"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-xs h-8 px-2"
+                          onClick={() => {
+                            setVerifyTargetId(null);
+                            setVerifyPhone("");
+                            setVerifyNote("");
+                          }}
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-xs h-8 gap-1 text-emerald-600 border-emerald-200 hover:bg-emerald-50 dark:border-emerald-800/40 dark:hover:bg-emerald-950/30"
+                        onClick={() => {
+                          setVerifyTargetId(u.id);
+                          setSelectedUserId(null);
+                          setSelectedCoinUserId(null);
+                          setVerifyPhone("");
+                          setVerifyNote("");
+                        }}
+                        title="Tandai nomor WA pengguna ini terverifikasi tanpa kode OTP (keadaan darurat)"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Verifikasi Nomor</span>
+                      </Button>
+                    ))}
 
                   <Button
                     variant="outline"
