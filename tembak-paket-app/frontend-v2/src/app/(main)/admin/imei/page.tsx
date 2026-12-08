@@ -138,17 +138,25 @@ export default function AdminImeiPage() {
       return;
     }
 
+    // Hanya kirim field yang memang diubah admin (PATCH parsial). Kalau daftar paket
+    // sempat dimuat dari endpoint publik, harga modal tidak ikut terbaca — tanpa filter
+    // ini menekan Simpan akan mengosongkan harga modal di server.
+    const patchBody: Record<string, any> = {};
+    if (modalDraft[pkg.id] !== undefined) patchBody.modalPrice = clean === "" ? null : Number(clean);
+    if (origDraft[pkg.id] !== undefined) patchBody.originalPrice = origClean === "" ? null : Number(origClean);
+    if (imageDraft[pkg.id] !== undefined) patchBody.imageUrl = imgClean === "" ? null : imgClean;
+    if (Object.keys(patchBody).length === 0) {
+      Swal.fire({ title: "Belum Ada Perubahan", text: "Ubah dulu harga modal, harga normal, atau foto produknya.", icon: "info" });
+      return;
+    }
+
     setSavingModalId(pkg.id);
     try {
       const res = await fetch(`/api/admin/imei-packages/${pkg.id}`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          modalPrice: clean === "" ? null : Number(clean),
-          originalPrice: origClean === "" ? null : Number(origClean),
-          imageUrl: imgClean === "" ? null : imgClean,
-        }),
+        body: JSON.stringify(patchBody),
       });
       const d = await safeJson(res);
       if (res.ok && d?.status) {
