@@ -1109,11 +1109,11 @@ function UnblockImeiContent() {
                     <span className="text-[11px] text-primary font-semibold">100% Bergaransi Resmi</span>
                   </div>
 
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
                     {loading ? (
-                      <p className="text-xs text-ink-muted col-span-2 md:col-span-3">Memuat pilihan paket...</p>
+                      <p className="text-xs text-ink-muted col-span-1 sm:col-span-2 md:col-span-3">Memuat pilihan paket...</p>
                     ) : safePackages.length === 0 ? (
-                      <p className="text-xs text-ink-muted col-span-2 md:col-span-3">Belum ada pilihan paket yang aktif.</p>
+                      <p className="text-xs text-ink-muted col-span-1 sm:col-span-2 md:col-span-3">Belum ada pilihan paket yang aktif.</p>
                     ) : (
                       uniquePackages.map((opt, idx) => {
                         const isClosed = opt.is_open_now === false;
@@ -1168,7 +1168,7 @@ function UnblockImeiContent() {
                             }`}
                           >
                             {/* Foto / ilustrasi produk */}
-                            <div className={`relative h-20 sm:h-24 ${cardImage ? "bg-slate-800" : `bg-gradient-to-br ${isClosed ? "from-slate-400 to-slate-500" : tileGrad}`} px-3 py-2.5 flex flex-col justify-between overflow-hidden`}>
+                            <div className={`relative h-28 sm:h-24 ${cardImage ? "bg-slate-800" : `bg-gradient-to-br ${isClosed ? "from-slate-400 to-slate-500" : tileGrad}`} px-3 py-2.5 flex flex-col justify-between overflow-hidden`}>
                               {cardImage ? (
                                 <>
                                   <img
@@ -1201,7 +1201,7 @@ function UnblockImeiContent() {
                               <div className="relative flex items-end justify-between gap-2">
                                 <div className="text-white min-w-0">
                                   <p className="text-[8px] font-bold uppercase tracking-widest opacity-80">Masa aktif</p>
-                                  <p className="font-black text-lg sm:text-xl leading-tight drop-shadow-sm truncate">{opt.duration}</p>
+                                  <p className="font-black text-xl leading-tight drop-shadow-sm">{opt.duration}</p>
                                 </div>
                                 <svg className="w-8 h-8 text-white/70 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.7} viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
@@ -1924,11 +1924,11 @@ function UnblockImeiContent() {
 
                 {/* Metode Pembayaran Selection */}
                 <div className="space-y-2 pt-1 border-t border-hairline">
-                  <label className="text-xs font-bold text-ink block">Metode Pembayaran</label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div
-                      onClick={() => setPaymentMethod("qris")}
-                      className={`p-3.5 rounded-2xl border cursor-pointer flex items-center justify-between transition-all card-hover btn-press select-none ${
+                  <span id="ar-payment-label" className="text-xs font-bold text-ink block">Metode Pembayaran</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-labelledby="ar-payment-label">
+                    <label
+                      htmlFor="ar-pm-qris"
+                      className={`p-3.5 rounded-2xl border cursor-pointer flex items-center justify-between transition-all card-hover btn-press select-none min-h-[44px] focus-within:ring-2 focus-within:ring-primary ${
                         paymentMethod === "qris"
                           ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
                           : "border-hairline bg-canvas hover:border-primary/30"
@@ -1944,15 +1944,15 @@ function UnblockImeiContent() {
                           <h5 className="font-extrabold text-xs text-ink flex items-center gap-1">
                             <span>Direct QRIS Otomatis</span>
                           </h5>
-                          <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">Semua Bank &amp; E-Wallet Realtime 24 Jam</p>
+                          <p id="ar-pm-qris-note" className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">Semua Bank &amp; E-Wallet Realtime 24 Jam</p>
                         </div>
                       </div>
-                      <input type="radio" checked={paymentMethod === "qris"} onChange={() => {}} className="text-primary accent-primary" />
-                    </div>
+                      <input type="radio" id="ar-pm-qris" name="ar-paymentMethod" value="qris" checked={paymentMethod === "qris"} onChange={() => setPaymentMethod("qris")} aria-describedby="ar-pm-qris-note" className="text-primary accent-primary focus:outline-none" />
+                    </label>
 
-                    <div
-                      onClick={() => setPaymentMethod("balance")}
-                      className={`p-3.5 rounded-2xl border cursor-pointer flex items-center justify-between transition-all card-hover btn-press select-none ${
+                    <label
+                      htmlFor="ar-pm-balance"
+                      className={`p-3.5 rounded-2xl border cursor-pointer flex items-center justify-between transition-all card-hover btn-press select-none min-h-[44px] focus-within:ring-2 focus-within:ring-primary ${
                         paymentMethod === "balance"
                           ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
                           : "border-hairline bg-canvas hover:border-primary/30"
@@ -1965,12 +1965,18 @@ function UnblockImeiContent() {
                           </svg>
                         </div>
                         <div>
-                          <h5 className="font-extrabold text-xs text-ink">Saldo RyPay</h5>
-                          <p className="text-[10px] text-ink-muted">Tersedia: Rp {userBalance.toLocaleString("id-ID")}</p>
+                          <h5 id="ar-pm-balance-title" className="font-extrabold text-xs text-ink">Saldo RyPay</h5>
+                          <p id="ar-pm-balance-amount" className="text-[10px] text-ink-muted">Tersedia: Rp {userBalance.toLocaleString("id-ID")}</p>
+                          {userBalance < totalPrice && (
+                            <p id="ar-balance-hint" className="mt-0.5 flex items-start gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                              <svg aria-hidden="true" className="w-3.5 h-3.5 shrink-0 mt-px" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" /></svg>
+                              <span>Saldo kurang Rp {(totalPrice - userBalance).toLocaleString("id-ID")} — lanjut lewat QRIS</span>
+                            </p>
+                          )}
                         </div>
                       </div>
-                      <input type="radio" checked={paymentMethod === "balance"} onChange={() => {}} className="text-primary accent-primary" />
-                    </div>
+                      <input type="radio" id="ar-pm-balance" name="ar-paymentMethod" value="balance" checked={paymentMethod === "balance"} onChange={() => setPaymentMethod("balance")} aria-labelledby="ar-pm-balance-title ar-pm-balance-amount" aria-describedby={userBalance < totalPrice ? "ar-balance-hint" : undefined} className="text-primary accent-primary focus:outline-none" />
+                    </label>
                   </div>
                 </div>
 
@@ -2014,7 +2020,7 @@ function UnblockImeiContent() {
                     disabled={submitting}
                     className="w-full h-12 rounded-2xl bg-primary hover:bg-primary-hover text-white font-bold text-xs shadow-md shadow-primary/25 transition-all btn-press btn-glow sm:col-span-1"
                   >
-                    {paymentMethod === "qris" ? "Bayar via QRIS Langsung" : "Bayar dengan Saldo"}
+                    {paymentMethod === "qris" || userBalance < totalPrice ? "Bayar via QRIS Langsung" : "Bayar dengan Saldo"}
                   </Button>
                 </div>
               </div>
