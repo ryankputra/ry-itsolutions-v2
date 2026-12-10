@@ -1109,16 +1109,15 @@ function UnblockImeiContent() {
                     <span className="text-[11px] text-primary font-semibold">100% Bergaransi Resmi</span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
+                  <div className="grid grid-cols-1 gap-2">
                     {loading ? (
-                      <p className="text-xs text-ink-muted col-span-1 sm:col-span-2 md:col-span-3">Memuat pilihan paket...</p>
+                      <p className="text-xs text-ink-muted">Memuat pilihan paket...</p>
                     ) : safePackages.length === 0 ? (
-                      <p className="text-xs text-ink-muted col-span-1 sm:col-span-2 md:col-span-3">Belum ada pilihan paket yang aktif.</p>
+                      <p className="text-xs text-ink-muted">Belum ada pilihan paket yang aktif.</p>
                     ) : (
                       uniquePackages.map((opt, idx) => {
                         const isClosed = opt.is_open_now === false;
                         const isSelected = selectedPkgId === opt.id;
-                        const isBestSeller = (opt.duration || "").toLowerCase().includes("3 bulan") || idx === 0;
 
                         let optSp: any = {};
                         if (opt.speed_prices) {
@@ -1136,10 +1135,7 @@ function UnblockImeiContent() {
                           : lowestPrice;
                         // Harga coret & label hemat hanya dari data nyata di paket.
                         const cardOriginalPrice = getOriginalPrice(opt, activeCardPrice);
-                        const cardDiscountPct = cardOriginalPrice
-                          ? Math.round(((cardOriginalPrice - activeCardPrice) / cardOriginalPrice) * 100)
-                          : 0;
-                        const cardSaving = cardOriginalPrice ? cardOriginalPrice - activeCardPrice : 0;
+
                         const cardImage = getPackageImage(opt);
 
                         const tileGrad = idx % 3 === 0
@@ -1159,136 +1155,59 @@ function UnblockImeiContent() {
                           <div
                             key={opt.id || idx}
                             onClick={() => !isClosed && setSelectedPkgId(opt.id)}
-                            className={`relative rounded-3xl border overflow-hidden flex flex-col text-left transition-all card-hover btn-press select-none ${
-                              isClosed ? "opacity-75 border-amber-300/60 cursor-not-allowed" : "cursor-pointer"
-                            } ${
-                              isSelected
-                                ? "border-primary shadow-lg ring-2 ring-primary/25"
-                                : "border-hairline bg-canvas hover:border-primary/40 hover:shadow-md"
+                            className={`relative flex items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors select-none ${
+                              isClosed
+                                ? "opacity-60 border-hairline cursor-not-allowed"
+                                : isSelected
+                                ? "border-primary bg-primary/5 cursor-pointer"
+                                : "border-hairline bg-canvas hover:border-primary/40 cursor-pointer"
                             }`}
                           >
-                            {/* Foto / ilustrasi produk */}
-                            <div className={`relative h-28 sm:h-24 ${cardImage ? "bg-slate-800" : `bg-gradient-to-br ${isClosed ? "from-slate-400 to-slate-500" : tileGrad}`} px-3 py-2.5 flex flex-col justify-between overflow-hidden`}>
+                            {/* Thumbnail kecil */}
+                            <div className={`relative w-9 h-9 rounded-lg overflow-hidden shrink-0 flex items-center justify-center ${cardImage ? "bg-slate-800" : `bg-gradient-to-br ${isClosed ? "from-slate-400 to-slate-500" : tileGrad}`}`}>
                               {cardImage ? (
-                                <>
-                                  <img
-                                    src={cardImage}
-                                    alt={`Ilustrasi ${opt.duration}`}
-                                    loading="lazy"
-                                    className="absolute inset-0 w-full h-full object-cover"
-                                  />
-                                  {/* Lapisan gelap supaya badge & tulisan tetap terbaca di atas foto */}
-                                  <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-black/35" />
-                                </>
+                                <img src={cardImage} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
                               ) : (
-                                <>
-                                  <div className="absolute -right-5 -bottom-7 w-24 h-24 rounded-full bg-white/10" />
-                                  <div className="absolute -left-6 -top-8 w-16 h-16 rounded-full bg-black/10" />
-                                </>
-                              )}
-                              <div className="relative flex items-start justify-between gap-1">
-                                <span className="px-2 py-0.5 rounded-full bg-white/25 text-white text-[8px] font-black uppercase tracking-wider backdrop-blur-xs">
-                                  {isClosed ? "Tutup" : isBestSeller ? "Terlaris" : "Garansi Resmi"}
-                                </span>
-                                {isSelected && !isClosed && (
-                                  <span className="w-5 h-5 rounded-full bg-white text-primary flex items-center justify-center shadow-sm">
-                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={3.5} viewBox="0 0 24 24">
-                                      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                                    </svg>
-                                  </span>
-                                )}
-                              </div>
-                              <div className="relative flex items-end justify-between gap-2">
-                                <div className="text-white min-w-0">
-                                  <p className="text-[8px] font-bold uppercase tracking-widest opacity-80">Masa aktif</p>
-                                  <p className="font-black text-xl leading-tight drop-shadow-sm">{opt.duration}</p>
-                                </div>
-                                <svg className="w-8 h-8 text-white/70 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.7} viewBox="0 0 24 24">
+                                <svg className="w-4 h-4 text-white/90" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
                                 </svg>
-                              </div>
+                              )}
                             </div>
 
-                            <div className="p-3 flex flex-col flex-1">
-                              <p className="text-[10px] text-ink-muted line-clamp-1">
-                                {opt.description || `Garansi sinyal penuh ${opt.duration}`}
-                              </p>
-
-                              {/* Info ringkas: kecepatan + jumlah terjual */}
-                              <div className="mt-1.5 flex items-center gap-1.5 flex-wrap min-w-0">
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-primary/10 text-primary text-[9px] font-black max-w-full">
-                                  <svg className="w-2.5 h-2.5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                  </svg>
-                                  <span className="truncate">{speedRangeChip || "—"}</span>
-                                </span>
-                                {soldCount > 0 && (
-                                  <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-ink-muted">
-                                    <svg className="w-2.5 h-2.5 opacity-70" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007z" />
-                                    </svg>
-                                    {soldCount.toLocaleString("id-ID")} terjual
+                            {/* Nama + harga + satu baris info */}
+                            <div className="min-w-0 flex-1">
+                              <p className="font-bold text-[15px] text-ink leading-tight">{opt.duration}</p>
+                              <p className="font-black text-[14px] text-ink leading-tight mt-0.5">
+                                Rp {activeCardPrice.toLocaleString("id-ID")}
+                                <span className="text-[9px] font-semibold text-ink-muted ml-1">/ IMEI</span>
+                                {cardOriginalPrice > 0 && (
+                                  <span className="text-[10px] font-medium text-ink-muted line-through ml-1.5">
+                                    Rp {cardOriginalPrice.toLocaleString("id-ID")}
                                   </span>
                                 )}
-                              </div>
-
-                              {/* Hitung mundur kalau paket tutup */}
-                              {isClosed && (
-                                <div className="mt-2 p-1.5 rounded-lg bg-amber-500/10 border border-amber-300/60 text-amber-800 dark:text-amber-300">
-                                  <div className="text-[10px] font-bold flex items-center justify-between">
-                                    <span>Buka Pkl {String(opt.open_hour ?? 0).padStart(2, '0')}:00 WIB</span>
-                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                                  </div>
-                                  <div className="text-[9px] text-amber-700 dark:text-amber-400 mt-0.5 flex items-center gap-1">
-                                    <span>Hitung mundur:</span>
-                                    <PackageCountdown openHour={opt.open_hour ?? 0} />
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* Harga */}
-                              <div className="mt-auto pt-2.5">
-                                {cardOriginalPrice > 0 && (
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className="text-[9px] font-bold uppercase tracking-wider text-ink-muted">Harga normal</span>
-                                    <span className="text-[10px] text-ink-muted line-through">
-                                      Rp {cardOriginalPrice.toLocaleString("id-ID")}
-                                    </span>
-                                    {cardDiscountPct > 0 && (
-                                      <span className="text-[9px] font-black text-rose-600 dark:text-rose-400 bg-rose-500/10 px-1.5 py-0.5 rounded">
-                                        -{cardDiscountPct}%
-                                      </span>
-                                    )}
-                                    {cardSaving > 0 && (
-                                      <span className="text-[9px] font-bold text-emerald-700 dark:text-emerald-400">
-                                        Hemat Rp {cardSaving.toLocaleString("id-ID")}
-                                      </span>
-                                    )}
-                                  </div>
+                              </p>
+                              <p className={`text-[11px] leading-tight mt-0.5 truncate ${isClosed ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-ink-muted"}`}>
+                                {isClosed ? (
+                                  <>
+                                    Buka {String(opt.open_hour ?? 0).padStart(2, "0")}:00 · <PackageCountdown openHour={opt.open_hour ?? 0} />
+                                  </>
+                                ) : (
+                                  <>
+                                    {speedRangeChip || "—"}
+                                    {soldCount > 0 ? ` · ${soldCount.toLocaleString("id-ID")} terjual` : ""}
+                                  </>
                                 )}
-                                <p className="font-black text-base sm:text-lg text-ink leading-tight">
-                                  Rp {activeCardPrice.toLocaleString("id-ID")}
-                                  <span className="text-[9px] font-semibold text-ink-muted ml-1">/ IMEI</span>
-                                </p>
-                              </div>
-
-                              {/* Tombol pilih (visual) */}
-                              <div className={`mt-2 h-8 rounded-xl flex items-center justify-center gap-1 text-[11px] font-bold ${
-                                isClosed
-                                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                                  : isSelected
-                                  ? "bg-primary text-white"
-                                  : "bg-primary/10 text-primary"
-                              }`}>
-                                {isClosed ? "Sedang Tutup" : isSelected ? "✓ Dipilih" : "Pesan Sekarang"}
-                              </div>
-
-                              {optSp.wholesale_enabled && (
-                                <p className="mt-1.5 text-[9px] font-bold text-emerald-600 dark:text-emerald-400 text-center">
-                                  Harga reseller ≥{optSp.wholesale_min_qty || 2} IMEI
-                                </p>
-                              )}
+                              </p>
                             </div>
+
+                            {/* Penanda pilih */}
+                            <span className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${isSelected && !isClosed ? "bg-primary border-primary text-white" : "border-hairline"}`}>
+                              {isSelected && !isClosed && (
+                                <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" strokeWidth={4} viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                </svg>
+                              )}
+                            </span>
                           </div>
                         );
                       })
