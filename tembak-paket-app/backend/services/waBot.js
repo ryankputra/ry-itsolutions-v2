@@ -2569,10 +2569,10 @@ async function handleAdminCommand(replyJid, text, rawMsg = null) {
 
     // Command Khusus: Auto Story Open Toko Khusus Instagram (#openig / .openig)
     if (rawCleanText === "#openig" || rawCleanText === ".openig") {
-        await replyWhatsApp(replyJid, "⏳ *Sedang menyiapkan banner Soft White-Blue & mempublikasikan Story ke Instagram (@unlocksinyalsolo) saja...*");
+        await replyWhatsApp(replyJid, "⏳ *Sedang menyiapkan banner & mempublikasikan Story ke Instagram (@unlocksinyalsolo) saja...*");
         try {
             await publishOpenStory({ igOnly: true });
-            await replyWhatsApp(replyJid, "✅ *BERHASIL!*\n\nStory 'WE ARE OPEN' dan 'DISCLAIMER ADD ROAMER' (Tema Soft White-Blue Elegan) telah berhasil terbit di *Instagram Story* (@unlocksinyalsolo)! 🎉" + BOT_FOOTER);
+            await replyWhatsApp(replyJid, "✅ *BERHASIL!*\n\nStory 'WE ARE OPEN' dan 'DISCLAIMER ADD ROAMER' telah berhasil terbit di *Instagram Story* (@unlocksinyalsolo)! 🎉" + BOT_FOOTER);
         } catch (errOpen) {
             await replyWhatsApp(replyJid, `❌ *Gagal posting Story Open IG:* ${errOpen.message}` + BOT_FOOTER);
         }

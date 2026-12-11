@@ -60,7 +60,6 @@ const TRENDING_TRACKS = [
 ];
 
 const { getRandomDJTrack, getUniqueDJTracks, getActiveDJTracks } = require('./tiktokDJService');
-const { renderV6, ORDER_CONTENT } = require('./storyVisualV6');
 const storyDark = require('./storyDarkV7');
 const { getTodayStoryTheme } = require('./storyThemeDeck');
 
@@ -1343,7 +1342,7 @@ async function publishToFeed(imageBuffer, caption = '', customTrack = null) {
 async function generateSoftOpenSvg(theme, timestampWIB, dateWIB, bgOverride = null) {
     const dayKey = getWIBDayKey();
     // Story "BUKA" (slot 10.00) selalu berisi konten buka, bukan konten status jalur hari itu.
-    // Sebelumnya isinya diambil dari ORDER_CONTENT[hari], sehingga pada Kamis gambar yang
+    // Isinya sengaja tetap: dulu konten diambil per hari, sehingga pada Kamis gambar yang
     // terkirim justru "FAST CLOSED / SLOW READY" padahal caption-nya "BUKA HARI INI".
     const content = {
         badge: 'ONLINE & READY', eyebrow: 'ORDERAN DIBUKA • ' + dayKey.toUpperCase(),
