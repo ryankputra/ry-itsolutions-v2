@@ -36,6 +36,9 @@ export default function GatewayDeveloperPage() {
   const [keys, setKeys] = useState<GatewayKey[]>([]);
   const [loading, setLoading] = useState(true);
   const [userBalance, setUserBalance] = useState<number>(0);
+  // Harga resmi dari server (GET /api/gateway/keys); fallback hanya untuk pengunjung yang belum login
+  const [prices, setPrices] = useState({ activation: 35000, subscription: 10000 });
+  const rp = (n: number) => Number(n || 0).toLocaleString("id-ID");
   const [activeTab, setActiveTab] = useState<"keys" | "docs" | "tester">(() => {
     if (typeof window !== "undefined" && window.location.hash) {
       const hash = window.location.hash.replace("#", "");
@@ -189,6 +192,10 @@ export default function GatewayDeveloperPage() {
       if (d?.status && Array.isArray(d.data)) {
         setKeys(d.data);
         setUserBalance(d.userBalance || 0);
+        setPrices({
+          activation: Number(d.activationPrice) || 35000,
+          subscription: Number(d.subscriptionPrice) || 10000
+        });
         if (d.data.length > 0 && !testKey) {
           setTestKey(d.data[0].apiKey);
         }
@@ -217,11 +224,11 @@ export default function GatewayDeveloperPage() {
       return;
     }
 
-    if (userBalance < 35000) {
+    if (userBalance < prices.activation) {
       Swal.fire({
         icon: "error",
         title: "Saldo Kurang",
-        text: `Saldo Anda saat ini Rp ${userBalance.toLocaleString("id-ID")}. Dibutuhkan Rp 35.000 untuk aktivasi perdana (termasuk masa aktif 30 hari). Silakan top up saldo terlebih dahulu.`,
+        text: `Saldo Anda saat ini Rp ${rp(userBalance)}. Dibutuhkan Rp ${rp(prices.activation)} untuk aktivasi perdana (termasuk masa aktif 30 hari). Silakan top up saldo terlebih dahulu.`,
         showCancelButton: true,
         confirmButtonText: "Top Up Saldo",
         cancelButtonText: "Batal"
@@ -233,7 +240,7 @@ export default function GatewayDeveloperPage() {
 
     const confirm = await Swal.fire({
       title: "Konfirmasi Aktivasi API Key",
-      text: `Saldo akun Anda akan dipotong Rp 35.000 untuk biaya aktivasi perdana (sudah termasuk 30 hari aktif). Perpanjangan bulan berikutnya hanya Rp 10.000/bln. Lanjutkan?`,
+      text: `Saldo akun Anda akan dipotong Rp ${rp(prices.activation)} untuk biaya aktivasi perdana (sudah termasuk 30 hari aktif). Perpanjangan bulan berikutnya hanya Rp ${rp(prices.subscription)}/bln. Lanjutkan?`,
       icon: "question",
       showCancelButton: true,
       confirmButtonText: "Ya, Aktivasi Key",
@@ -275,11 +282,11 @@ export default function GatewayDeveloperPage() {
   };
 
   const handleRenewKey = async (key: GatewayKey) => {
-    if (userBalance < 10000) {
+    if (userBalance < prices.subscription) {
       Swal.fire({
         icon: "error",
         title: "Saldo Kurang",
-        text: `Saldo Anda saat ini Rp ${userBalance.toLocaleString("id-ID")}. Dibutuhkan Rp 10.000 untuk perpanjangan 30 hari.`,
+        text: `Saldo Anda saat ini Rp ${rp(userBalance)}. Dibutuhkan Rp ${rp(prices.subscription)} untuk perpanjangan 30 hari.`,
         showCancelButton: true,
         confirmButtonText: "Top Up Saldo",
         cancelButtonText: "Batal"
@@ -291,7 +298,7 @@ export default function GatewayDeveloperPage() {
 
     const confirm = await Swal.fire({
       title: "Perpanjang Masa Aktif",
-      text: `Perpanjang masa aktif '${key.name}' selama +30 hari seharga Rp 10.000?`,
+      text: `Perpanjang masa aktif '${key.name}' selama +30 hari seharga Rp ${rp(prices.subscription)}?`,
       icon: "question",
       showCancelButton: true,
       confirmButtonText: "Perpanjang (+30 Hari)",
@@ -493,7 +500,7 @@ export default function GatewayDeveloperPage() {
     setTestLoading(true);
     setTestResult(null);
     try {
-      const res = await fetch("https://ry-itsolutionts.web.id/create-qris", {
+      const res = await fetch("/create-qris", {
         method: "POST",
         headers: {
           "x-api-key": testKey,
@@ -554,7 +561,7 @@ export default function GatewayDeveloperPage() {
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-amber-400"></span>
-                Aktivasi Rp 35.000 (Perpanjang Rp 10.000 / Bln)
+                Aktivasi Rp {rp(prices.activation)} (Perpanjang Rp {rp(prices.subscription)} / Bln)
               </span>
             </div>
           </div>
@@ -722,7 +729,7 @@ export default function GatewayDeveloperPage() {
               </div>
               <h3 className="font-black text-sm text-ink">Belum Ada API Key</h3>
               <p className="text-xs text-ink-muted max-w-md mx-auto">
-                Anda belum memiliki API Key. Buat API Key perdana Anda seharga Rp 35.000 (sudah termasuk 30 hari aktif, perpanjangan bulan berikutnya hanya Rp 10.000/bln) untuk mulai menerima pembayaran otomatis di website Anda.
+                Anda belum memiliki API Key. Buat API Key perdana Anda seharga Rp {rp(prices.activation)} (sudah termasuk 30 hari aktif, perpanjangan bulan berikutnya hanya Rp {rp(prices.subscription)}/bln) untuk mulai menerima pembayaran otomatis di website Anda.
               </p>
               <button
                 onClick={() => setShowCreateModal(true)}
@@ -904,7 +911,7 @@ export default function GatewayDeveloperPage() {
                           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
                           </svg>
-                          <span>Perpanjang (+30 Hari - Rp 10.000)</span>
+                          <span>Perpanjang (+30 Hari - Rp {rp(prices.subscription)})</span>
                         </button>
 
                         <button
@@ -1317,11 +1324,11 @@ if ($res['paid'] === true) {
             <div className="overflow-y-auto pr-1 space-y-3 flex-1">
               <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-black text-xs block">Biaya Aktivasi Perdana: Rp 35.000</span>
+                  <span className="font-black text-xs block">Biaya Aktivasi Perdana: Rp {rp(prices.activation)}</span>
                   <span className="text-[10px] bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold px-2 py-0.5 rounded-full">30 Hari Penuh</span>
                 </div>
                 <p className="text-[11px] text-ink-muted leading-relaxed">
-                  Biaya aktivasi Rp 35.000 dipotong dari saldo akun Anda untuk 30 hari pertama. Biaya perpanjangan di bulan-bulan berikutnya sangat hemat, hanya <strong>Rp 10.000 / bulan</strong>.
+                  Biaya aktivasi Rp {rp(prices.activation)} dipotong dari saldo akun Anda untuk 30 hari pertama. Biaya perpanjangan di bulan-bulan berikutnya sangat hemat, hanya <strong>Rp {rp(prices.subscription)} / bulan</strong>.
                 </p>
               </div>
 
@@ -1418,7 +1425,7 @@ if ($res['paid'] === true) {
                 disabled={creating}
                 className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
               >
-                {creating ? "Memproses..." : "Bayar & Aktivasi Key (Rp 35.000)"}
+                {creating ? "Memproses..." : `Bayar & Aktivasi Key (Rp ${rp(prices.activation)})`}
               </button>
             </div>
           </div>
@@ -1607,7 +1614,7 @@ if ($res['paid'] === true) {
                     className="rounded text-primary focus:ring-0 cursor-pointer"
                   />
                   <label htmlFor="autoRenewConfig" className="font-bold text-ink select-none cursor-pointer">
-                    Auto-Renew Langganan (Potong Saldo Rp 10.000 / bln)
+                    Auto-Renew Langganan (Potong Saldo Rp {rp(prices.subscription)} / bln)
                   </label>
                 </div>
               </form>
