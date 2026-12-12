@@ -491,6 +491,41 @@ export default function GatewayDeveloperPage() {
     }
   };
 
+  const handleShowLogs = async (key: GatewayKey) => {
+    const esc = (v: any) => String(v ?? "-").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as Record<string, string>)[c] as string);
+    Swal.fire({ title: "Memuat log...", didOpen: () => Swal.showLoading() });
+    try {
+      const res = await fetch(`/api/gateway/keys/${key.id}/logs`, { credentials: "include" });
+      const d = await safeJson(res);
+      if (!res.ok || !d?.status) {
+        Swal.fire({ icon: "error", title: "Gagal Memuat Log", text: d?.message || "Coba lagi sebentar." });
+        return;
+      }
+      const rows: any[] = Array.isArray(d.data) ? d.data : [];
+      if (rows.length === 0) {
+        Swal.fire({
+          icon: "info",
+          title: "Belum Ada Request Masuk",
+          text: "Log akan terisi begitu aplikasi Anda memanggil /create-qris atau /check-payment memakai key ini. Kalau masih kosong padahal sudah memanggil, cek kembali header x-api-key."
+        });
+        return;
+      }
+      const html = `
+        <div style="text-align:left;max-height:320px;overflow:auto;font-size:12px">
+          ${rows.map((r) => `
+            <div style="padding:6px 0;border-bottom:1px solid #e2e8f0">
+              <div style="font-family:monospace;font-weight:700">${esc(r.endpoint)} · ${esc(r.status)}</div>
+              <div style="color:#475569">Nominal Rp ${esc(r.amount ? Number(r.amount).toLocaleString("id-ID") : "-")} · ${esc(r.ip)}</div>
+              <div style="color:#64748b;font-size:11px">${esc(r.createdAt ? new Date(r.createdAt).toLocaleString("id-ID") : "-")}</div>
+            </div>
+          `).join("")}
+        </div>`;
+      Swal.fire({ title: "Log Pemakaian (50 Terakhir)", html, width: 560, confirmButtonText: "Tutup" });
+    } catch (e: any) {
+      Swal.fire({ icon: "error", title: "Error", text: e.message });
+    }
+  };
+
   const handleRunSandboxTest = async () => {
     if (!testKey) {
       Swal.fire({ icon: "warning", title: "Pilih API Key", text: "Pilih API Key yang akan digunakan untuk pengujian." });
@@ -803,6 +838,17 @@ export default function GatewayDeveloperPage() {
                       </div>
                     </div>
 
+                    {k.status === "active" && !k.isGopayConnected && !k.qrisTemplate && (
+                      <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/40 space-y-1">
+                        <span className="font-black text-xs text-amber-800 dark:text-amber-200 block">
+                          Key aktif, tapi belum bisa menerima pembayaran
+                        </span>
+                        <p className="text-[11px] text-ink-muted leading-relaxed">
+                          Selesaikan dulu salah satu langkah ini: klik <b>Hubungkan GoBiz (OTP)</b> agar sistem bisa membaca mutasi GoPay Anda, atau <b>Upload Foto QRIS</b> statis toko Anda. Setelah itu baru tes di tab Sandbox.
+                        </p>
+                      </div>
+                    )}
+
                     {/* Middle Row: API Key Copy Box */}
                     <div className="space-y-1.5">
                       <label className="text-[11px] font-bold text-ink-muted">Token API Key (x-api-key):</label>
@@ -867,6 +913,15 @@ export default function GatewayDeveloperPage() {
                             <span>Hubungkan GoBiz (OTP)</span>
                           </button>
                         )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleShowLogs(k)}
+                          className="px-3 py-1.5 rounded-xl bg-parchment hover:bg-hairline text-ink font-bold text-xs transition-colors border border-hairline"
+                          title="Lihat log request terakhir untuk key ini"
+                        >
+                          Log
+                        </button>
 
                         <button
                           type="button"
@@ -956,6 +1011,40 @@ export default function GatewayDeveloperPage() {
                   x-api-key: ry_live_xxxxxxxxxxxxxxxx
                 </code>
               </div>
+            </div>
+          </div>
+
+          {/* Panduan urutan agar API bisa dipakai */}
+          <div className="p-6 rounded-3xl bg-canvas border border-hairline shadow-sm space-y-4">
+            <h2 className="text-base sm:text-lg font-black text-ink">Urutan agar API Anda bisa dipakai</h2>
+            <p className="text-xs text-ink-muted leading-relaxed">
+              Key yang baru dibeli belum otomatis mengeluarkan QRIS. Ikuti tiga langkah ini sekali saja, sesudahnya integrasi Anda jalan terus.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-100 space-y-1.5">
+                <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-[11px] font-black">1</span>
+                <span className="font-bold text-ink block">Beli &amp; aktifkan key</span>
+                <p className="text-[11px] text-ink-muted leading-relaxed">
+                  Daftar Rp {rp(prices.activation)} (30 hari pertama), lalu langganan Rp {rp(prices.subscription)}/bulan dipotong dari saldo web.
+                </p>
+              </div>
+              <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-100 space-y-1.5">
+                <span className="w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center text-[11px] font-black">2</span>
+                <span className="font-bold text-ink block">Sambungkan sumber dana Anda</span>
+                <p className="text-[11px] text-ink-muted leading-relaxed">
+                  Klik <b>Hubungkan GoBiz (OTP)</b> dengan nomor GoPay merchant Anda (paling praktis, mutasi terbaca otomatis), atau <b>Upload Foto QRIS</b> statis toko Anda. Tanpa salah satu ini, API menjawab 400.
+                </p>
+              </div>
+              <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-100 space-y-1.5">
+                <span className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[11px] font-black">3</span>
+                <span className="font-bold text-ink block">Tes, lalu pasang di project</span>
+                <p className="text-[11px] text-ink-muted leading-relaxed">
+                  Coba di tab <b>Sandbox</b> sampai QRIS muncul, lalu salin kode PHP/Node/cURL di bawah ke project Anda. Uang pembeli langsung masuk rekening GoPay Anda.
+                </p>
+              </div>
+            </div>
+            <div className="p-3 rounded-xl bg-parchment border border-hairline text-[11px] text-ink-muted leading-relaxed">
+              <b className="text-ink">Penting soal biaya:</b> biaya daftar dan langganan dipotong dari saldo web Anda, bukan dari uang pembeli. Uang pembeli yang masuk ke QRIS Anda tidak pernah kami potong.
             </div>
           </div>
 
@@ -1062,6 +1151,36 @@ data = res.json()
 print("QRIS Checkout URL:", data["data"]["qris_url"])`}
               </pre>
             </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-100 space-y-1.5">
+                <span className="text-xs font-bold text-emerald-900 block">Response sukses (HTTP 200)</span>
+                <pre className="font-mono text-[11px] text-ink bg-canvas/60 p-2.5 rounded-xl overflow-x-auto">{`{
+  "success": true,
+  "data": {
+    "qris_id": "qr_1751...",
+    "trx_id": "TRX-A8F12B",
+    "qris_url": "https://ry-itsolutionts.web.id/qr/qr_1751...",
+    "qris_code": "00020101021226...",
+    "amount": 50000,
+    "expires_at": "2026-12-12T07:35:00.000Z",
+    "expires_in": "5 menit"
+  }
+}`}</pre>
+                <p className="text-[11px] text-ink-muted leading-relaxed">
+                  Buka <code className="font-mono">qris_url</code> di browser atau render <code className="font-mono">qris_code</code> jadi gambar QR. QR berlaku <b>5 menit</b>; kalau lewat, panggil ulang endpoint ini.
+                </p>
+              </div>
+              <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-100 space-y-1.5">
+                <span className="text-xs font-bold text-amber-900 block">Kalau error, artinya apa</span>
+                <ul className="text-[11px] text-ink-muted leading-relaxed space-y-1 list-disc pl-4">
+                  <li><b>401</b> — header <code className="font-mono">x-api-key</code> kosong atau key tidak terdaftar.</li>
+                  <li><b>401 kedaluwarsa</b> — key habis masa aktif, perpanjang di kartu key.</li>
+                  <li><b>400 Akun GoBiz belum terhubung / Template QRIS belum dikonfigurasi</b> — langkah 2 di atas belum dilakukan.</li>
+                  <li><b>400 Nominal pembayaran tidak valid</b> — kirim <code className="font-mono">amount</code> angka rupiah tanpa titik, minimal Rp 1.</li>
+                </ul>
+              </div>
+            </div>
           </div>
 
           {/* Endpoint 2: Check Payment */}
@@ -1087,6 +1206,31 @@ if ($res['paid'] === true) {
     echo "Menunggu pembayaran pembeli...";
 }`}
               </pre>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="p-4 rounded-2xl bg-canvas border border-hairline space-y-1.5">
+                <span className="text-xs font-bold text-ink block">Response lunas (HTTP 200)</span>
+                <pre className="font-mono text-[11px] text-ink-muted p-2.5 rounded-xl bg-slate-950 text-slate-100 overflow-x-auto">{`{
+  "success": true,
+  "paid": true,
+  "transaction": { "amount": 50000, "trxId": "TRX-A8F12B" }
+}`}</pre>
+              </div>
+              <div className="p-4 rounded-2xl bg-canvas border border-hairline space-y-1.5">
+                <span className="text-xs font-bold text-ink block">Response belum dibayar (HTTP 200)</span>
+                <pre className="font-mono text-[11px] p-2.5 rounded-xl bg-slate-950 text-slate-100 overflow-x-auto">{`{
+  "success": true,
+  "paid": false,
+  "message": "Pembayaran belum ditemukan atau\n              sudah pernah diklaim"
+}`}</pre>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-parchment border border-hairline text-[11px] text-ink-muted leading-relaxed space-y-1">
+              <b className="text-ink block">Aturan pakai yang penting:</b>
+              <p>Selalu kirim <code className="font-mono">amount</code> <b>dan</b> <code className="font-mono">trx_id</code> yang sama seperti saat membuat QRIS. Nominal yang sama bisa dibayar banyak pembeli, jadi <code className="font-mono">trx_id</code> yang memastikan pembayaran tidak tertukar atau diklaim dua kali.</p>
+              <p>Lakukan pengecekan berkala (misal tiap 3–5 detik selama QR masih berlaku) atau andalkan webhook. Jangan menandai order lunas dari notifikasi pihak lain — <code className="font-mono">paid: true</code> dari endpoint inilah yang sudah diverifikasi ke mutasi GoPay Anda.</p>
             </div>
           </div>
 
