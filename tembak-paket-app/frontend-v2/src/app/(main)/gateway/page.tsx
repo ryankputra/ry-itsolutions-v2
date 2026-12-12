@@ -239,8 +239,8 @@ export default function GatewayDeveloperPage() {
     }
 
     const confirm = await Swal.fire({
-      title: "Konfirmasi Aktivasi API Key",
-      text: `Saldo akun Anda akan dipotong Rp ${rp(prices.activation)} untuk biaya aktivasi perdana (sudah termasuk 30 hari aktif). Perpanjangan bulan berikutnya hanya Rp ${rp(prices.subscription)}/bln. Lanjutkan?`,
+      title: "Konfirmasi Pendaftaran API Key",
+      text: `Saldo akun Anda akan dipotong Rp ${rp(prices.activation)} untuk biaya pendaftaran (sudah termasuk 30 hari pertama). Langganan bulan berikutnya Rp ${rp(prices.subscription)}/bln. Lanjutkan?`,
       icon: "question",
       showCancelButton: true,
       confirmButtonText: "Ya, Aktivasi Key",
@@ -561,7 +561,7 @@ export default function GatewayDeveloperPage() {
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-amber-400"></span>
-                Aktivasi Rp {rp(prices.activation)} (Perpanjang Rp {rp(prices.subscription)} / Bln)
+                Daftar Rp {rp(prices.activation)} (30 hari pertama) · Langganan Rp {rp(prices.subscription)} / Bln
               </span>
             </div>
           </div>
@@ -729,7 +729,7 @@ export default function GatewayDeveloperPage() {
               </div>
               <h3 className="font-black text-sm text-ink">Belum Ada API Key</h3>
               <p className="text-xs text-ink-muted max-w-md mx-auto">
-                Anda belum memiliki API Key. Buat API Key perdana Anda seharga Rp {rp(prices.activation)} (sudah termasuk 30 hari aktif, perpanjangan bulan berikutnya hanya Rp {rp(prices.subscription)}/bln) untuk mulai menerima pembayaran otomatis di website Anda.
+                Anda belum memiliki API Key. Harga pendaftaran Rp {rp(prices.activation)} sudah termasuk 30 hari pertama, lalu langganan Rp {rp(prices.subscription)}/bln. Uang pembayaran QRIS dari pembeli Anda masuk langsung ke rekening GoPay merchant Anda sendiri.
               </p>
               <button
                 onClick={() => setShowCreateModal(true)}
@@ -1324,11 +1324,11 @@ if ($res['paid'] === true) {
             <div className="overflow-y-auto pr-1 space-y-3 flex-1">
               <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-black text-xs block">Biaya Aktivasi Perdana: Rp {rp(prices.activation)}</span>
+                  <span className="font-black text-xs block">Pendaftaran + 30 hari pertama: Rp {rp(prices.activation)}</span>
                   <span className="text-[10px] bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold px-2 py-0.5 rounded-full">30 Hari Penuh</span>
                 </div>
                 <p className="text-[11px] text-ink-muted leading-relaxed">
-                  Biaya aktivasi Rp {rp(prices.activation)} dipotong dari saldo akun Anda untuk 30 hari pertama. Biaya perpanjangan di bulan-bulan berikutnya sangat hemat, hanya <strong>Rp {rp(prices.subscription)} / bulan</strong>.
+                  Biaya pendaftaran Rp {rp(prices.activation)} dipotong sekali dari saldo akun Anda dan sudah termasuk 30 hari pertama. Setelah itu langganan bulanan hanya <strong>Rp {rp(prices.subscription)} / bulan</strong>. Pembayaran QRIS dari pembeli Anda masuk <strong>langsung ke rekening GoPay merchant Anda sendiri</strong>, bukan ke rekening kami. Setelah key aktif, hubungkan akun GoBiz Anda lewat OTP agar gateway bisa membuat QRIS atas nama toko Anda.
                 </p>
               </div>
 
@@ -1425,7 +1425,7 @@ if ($res['paid'] === true) {
                 disabled={creating}
                 className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
               >
-                {creating ? "Memproses..." : `Bayar & Aktivasi Key (Rp ${rp(prices.activation)})`}
+                {creating ? "Memproses..." : `Daftar & Aktifkan Key (Rp ${rp(prices.activation)})`}
               </button>
             </div>
           </div>
