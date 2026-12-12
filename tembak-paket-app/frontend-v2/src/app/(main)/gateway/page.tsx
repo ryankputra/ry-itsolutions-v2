@@ -1023,22 +1023,22 @@ export default function GatewayDeveloperPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
               <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-100 space-y-1.5">
                 <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-[11px] font-black">1</span>
-                <span className="font-bold text-ink block">Beli &amp; aktifkan key</span>
-                <p className="text-[11px] text-ink-muted leading-relaxed">
+                <span className="font-bold text-slate-900 block">Beli &amp; aktifkan key</span>
+                <p className="text-[11px] text-slate-700 leading-relaxed">
                   Daftar Rp {rp(prices.activation)} (30 hari pertama), lalu langganan Rp {rp(prices.subscription)}/bulan dipotong dari saldo web.
                 </p>
               </div>
               <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-100 space-y-1.5">
                 <span className="w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center text-[11px] font-black">2</span>
-                <span className="font-bold text-ink block">Sambungkan sumber dana Anda</span>
-                <p className="text-[11px] text-ink-muted leading-relaxed">
+                <span className="font-bold text-slate-900 block">Sambungkan sumber dana Anda</span>
+                <p className="text-[11px] text-slate-700 leading-relaxed">
                   Klik <b>Hubungkan GoBiz (OTP)</b> dengan nomor GoPay merchant Anda (paling praktis, mutasi terbaca otomatis), atau <b>Upload Foto QRIS</b> statis toko Anda. Tanpa salah satu ini, API menjawab 400.
                 </p>
               </div>
               <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-100 space-y-1.5">
                 <span className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[11px] font-black">3</span>
-                <span className="font-bold text-ink block">Tes, lalu pasang di project</span>
-                <p className="text-[11px] text-ink-muted leading-relaxed">
+                <span className="font-bold text-slate-900 block">Tes, lalu pasang di project</span>
+                <p className="text-[11px] text-slate-700 leading-relaxed">
                   Coba di tab <b>Sandbox</b> sampai QRIS muncul, lalu salin kode PHP/Node/cURL di bawah ke project Anda. Uang pembeli langsung masuk rekening GoPay Anda.
                 </p>
               </div>
@@ -1167,13 +1167,13 @@ print("QRIS Checkout URL:", data["data"]["qris_url"])`}
     "expires_in": "5 menit"
   }
 }`}</pre>
-                <p className="text-[11px] text-ink-muted leading-relaxed">
+                <p className="text-[11px] text-slate-700 leading-relaxed">
                   Buka <code className="font-mono">qris_url</code> di browser atau render <code className="font-mono">qris_code</code> jadi gambar QR. QR berlaku <b>5 menit</b>; kalau lewat, panggil ulang endpoint ini.
                 </p>
               </div>
               <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-100 space-y-1.5">
                 <span className="text-xs font-bold text-amber-900 block">Kalau error, artinya apa</span>
-                <ul className="text-[11px] text-ink-muted leading-relaxed space-y-1 list-disc pl-4">
+                <ul className="text-[11px] text-slate-700 leading-relaxed space-y-1 list-disc pl-4">
                   <li><b>401</b> — header <code className="font-mono">x-api-key</code> kosong atau key tidak terdaftar.</li>
                   <li><b>401 kedaluwarsa</b> — key habis masa aktif, perpanjang di kartu key.</li>
                   <li><b>400 Akun GoBiz belum terhubung / Template QRIS belum dikonfigurasi</b> — langkah 2 di atas belum dilakukan.</li>
